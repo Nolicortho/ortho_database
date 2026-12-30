@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<!-- 只能連到這個網站自己和 Google。oauth2.googleapis.com/revoke 是登出時讓通行碼失效用的 -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://accounts.google.com/gsi/client; style-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/style; img-src 'self' data: blob:; connect-src 'self' data: blob: https://accounts.google.com https://www.googleapis.com https://oauth2.googleapis.com/revoke; frame-src https://accounts.google.com; object-src 'none'; base-uri 'none'; form-action 'none'">
+<title>患者資料庫</title>
+<link rel="icon" href="assets/logo.webp">
+<link rel="stylesheet" href="app.css?v=20261230.1">
+</head>
+<body>
+<section id="login">
+  <img class="logo" src="assets/logo.webp" alt="Nolic orthodontics" width="904" height="755">
+  <i class="rule" aria-hidden="true"></i>
+  <div class="box">
+    <h1>患者資料庫</h1>
+    <p>跨診所唯讀版。請用存放線上資料庫的 Google 帳號登入。</p>
+    <button id="btnLogin" class="primary">使用 Google 登入</button>
+    <p id="loginMsg" role="status"></p>
+  </div>
+  <p class="note">只有讀取權限，不能修改任何檔案。登入資訊不會留在這台電腦，看完請按「登出並清除畫面」。<span class="ver"></span></p>
+</section>
+
+<div id="app" hidden>
+  <header>
+    <img class="bar-logo" src="assets/logo.webp" alt="">
+    <b class="brand">患者資料庫</b>
+    <button id="btnList" class="quiet">‹ 病人清單</button>
+    <span id="when" class="sub"></span>
+    <span class="sp"></span>
+    <span id="email" class="sub"></span>
+    <button id="btnLogout" class="danger">登出並清除畫面</button>
+  </header>
+  <div class="wrap">
+    <aside>
+      <div class="top">
+        <input type="search" id="q" placeholder="搜尋姓名、病歷號、診所" autocomplete="off">
+        <div id="tagf"></div>
+        <span class="sub" id="pcount"></span>
+      </div>
+      <div id="plist"></div>
+    </aside>
+    <main id="main"></main>
+  </div>
+</div>
+
+<div id="lb" hidden>
+  <div id="lbBox"><img id="lbi" alt=""></div>
+  <div class="cap" id="lbc"></div>
+  <button class="nv" id="lbp" aria-label="上一張">‹</button>
+  <button class="nv" id="lbn" aria-label="下一張">›</button>
+  <div class="lb-top"><button id="lbPen">✏ 畫筆</button><button id="lbx">關閉（Esc）</button></div>
+</div>
+
+<dialog id="again">
+  <h2>登入已逾時，請重新點擊登入</h2>
+  <p>為了安全，Google 登入約一小時後會失效。重新登入後會回到剛才的病人。</p>
+  <p class="err" id="againMsg"></p>
+  <div class="row"><button id="againOut">登出並清除畫面</button><button id="againIn" class="primary">重新登入</button></div>
+</dialog>
+
+<script src="https://accounts.google.com/gsi/client" async></script>
+<script src="config.js?v=20261230.1"></script>
+<script src="shared/manifest.js"></script>
+<script src="drive_api.js?v=20261230.1"></script>
+<script src="app.js?v=20261230.1"></script>
+</body>
+</html>
