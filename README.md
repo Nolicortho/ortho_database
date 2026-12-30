@@ -27,7 +27,7 @@
 ### 3. 放上網
 1. 在 GitHub 建立一個空白的儲存庫，例如 `ortho_db`。
 2. 雙擊 `connect_github.bat`，照畫面做。
-3. 之後有改程式，雙擊 `backup_now.bat` 上傳。`start.bat` 不會自動上傳。
+3. 之後有改程式，打開 ortho_suite 的 `start.bat` 時會自動上傳；想立刻上傳就雙擊 `backup_now.bat`。這個資料夾自己的 `start.bat` 不會上傳。
 
 ## 平常使用
 - 左邊搜尋姓名、病歷號、診所，或點標籤。同時點好幾個標籤＝每個都要有。
@@ -56,4 +56,6 @@
 - 這個儲存庫是公開的。`.gitignore` 只放行程式檔，上傳前還會再檢查一次。寫程式和說明時不要寫病人姓名。
 
 ## 版本號
-`app.js` 的 `ORTHO_DB_VERSION`。改版時，`index.html` 裡的 `?v=日期` 也要一起改。
+- 三個專案（ortho_suite、ortho_report、ortho_db）用同一種格式：`v年.月.日`，例如 `v2026.12.30`；同一天再更新就在後面加 `.1`、`.2`。
+- 這裡的版本號在 `app.js` 最上面的 `window.DB_VERSION`，登入頁最下面會自動顯示。
+- 改版時，`index.html` 裡每一個 `?v=` 也要一起改成同樣的數字（例如 `?v=2026.12.30.1`），瀏覽器才不會用舊檔。

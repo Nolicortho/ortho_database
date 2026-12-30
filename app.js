@@ -1,7 +1,8 @@
 /* 線上患者資料庫：清單、搜尋、六種檢視、燈箱、畫筆。全部只讀。
    病人資料只放在下面的變數和畫面上，不寫進 localStorage，也不放在網址（瀏覽器紀錄會留下姓名）。 */
 (function () {
-  window.ORTHO_DB_VERSION = 'v2026.12.30';
+  // 格式 v年.月.日；同一天再更新就在後面加 .1、.2。更新時，index.html 裡的 ?v= 也要一起改，瀏覽器才不會用舊檔。
+  window.DB_VERSION = 'v2026.12.30.1';
   const $ = id => document.getElementById(id);
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const CN = { IF: '口內正面', OJ: '口內 OJ', UO: '上咬合面', LO: '下咬合面', RB: '右側頰側', LB: '左側頰側', EF: '口外正面', ES: '口外微笑', E45: '口外 45°', E45S: '45° 微笑', EL: '口外側面', ELS: '側面微笑', EX: '口外／其他', XP: 'Pano', XC: 'Ceph', XH: 'Hand wrist' };
@@ -20,7 +21,7 @@
   let docs = [];                                         // 開過的 PDF：[{ url, tab }]
   let photos = [];                                       // 目前畫面上的照片，順序和 data-i 一樣
 
-  document.querySelectorAll('.ver').forEach(e => { e.textContent = window.ORTHO_DB_VERSION; });
+  document.querySelectorAll('.ver').forEach(e => { e.textContent = window.DB_VERSION; });
   const gone = e => e.name === 'AbortError' || e.code === 'expired';                     // 取消的、要重新登入的：不用另外顯示錯誤
 
   // ---------- 登入、登出 ----------
