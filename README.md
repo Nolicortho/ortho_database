@@ -25,11 +25,12 @@
 6. 雙擊 `start.bat` 試用。登入時會出現「Google 尚未驗證這個應用程式」，因為這是自己用的，按「繼續」。
 
 ### 3. 放上網
-1. 在 GitHub 建立一個空白的儲存庫，例如 `ortho_db`。
+1. 在 GitHub 建立一個空白的儲存庫（現在用的是 `ortho_database`，網址是 https://nolicortho.github.io/ortho_database/ ）。
 2. 雙擊 `connect_github.bat`，照畫面做。
 3. 之後有改程式，打開 ortho_suite 的 `start.bat` 時會自動上傳；想立刻上傳就雙擊 `backup_now.bat`。這個資料夾自己的 `start.bat` 不會上傳。
 
 ## 平常使用
+- 第一次打開是英文。右上角的「中文／EN」可以隨時切換，不會登出，也不會離開正在看的病人；下次打開會記得上次選的語言。
 - 左邊搜尋姓名、病歷號、診所，或點標籤。同時點好幾個標籤＝每個都要有。
 - 六種檢視：時間軸、口內五張、口外、單一角度、前後比較、模型。點照片放大，←→ 換張。
 - 「✏ 畫筆」在放大的照片和「前後比較」。不存檔，換照片、換病人、關閉就清掉。
@@ -44,16 +45,23 @@
 | `index.html`、`app.css` | 畫面、安全規則（CSP） |
 | `drive_api.js` | Google 登入、讀 Drive、檔名對照表、圖片快取 |
 | `app.js` | 清單、六種檢視、燈箱、畫筆、PDF |
+| `i18n.js` | 中英文切換 |
+| `tools_i18n.js` | 3D 模型工具的英文翻譯（工具本身在 `shared/`，是中文） |
 | `shared/` | 從 ortho_suite 複製來的模組，**不要直接改**。要改就改 `ortho_suite/suite/web/`，再雙擊 `update_modules.bat` |
 | `tools/` | 本機試用、上傳、帶入模組的 Python 程式 |
 
 ## 安全規則（改程式時要保留）
 - 權限只能是 `drive.readonly`。
 - 通行碼只放在 `drive_api.js` 的變數 `token`。不可以寫進 localStorage、sessionStorage、Cookie。
-- 病人姓名、代號不可以放進網址或瀏覽器儲存空間。
+- 病人姓名、代號不可以放進網址或瀏覽器儲存空間。瀏覽器只記一個 `dbLang`（選了哪個語言）。
 - 所有 Drive 請求都用 `cache: 'no-store'`，診所電腦的瀏覽器才不會留下照片。
 - CSP 只放行自己和 Google。`oauth2.googleapis.com/revoke` 是登出時讓通行碼失效用的，拿掉的話登出會失敗。
 - 這個儲存庫是公開的。`.gitignore` 只放行程式檔，上傳前還會再檢查一次。寫程式和說明時不要寫病人姓名。
+
+## 改文字
+- 每段介面文字都要有兩份：`['English', '中文']`。網頁上寫 `data-en`、`data-zh`，程式裡用 `I18N.set` 或 `app.js` 的 `tag()`。
+- 清掉文字要用 `I18N.set(元素, '')`，才會連 `data-en`、`data-zh` 一起清掉；只清畫面的話，登出後切換語言會跑回來。
+- 更新 `shared/` 以後，如果英文版的模型工具出現中文，就在 `tools_i18n.js` 的 `WORDS` 加一行。
 
 ## 版本號
 - 三個專案（ortho_suite、ortho_report、ortho_db）用同一種格式：`v年.月.日`，例如 `v2026.12.30`；同一天再更新就在後面加 `.1`、`.2`。

@@ -18,6 +18,7 @@
   const CONFIG = window.DB_CONFIG;
   const PARALLEL = 8;                                    // 同時下載幾個檔案
   const BATCH = 40;                                      // 一次查詢幾個檔名
+  const EXPIRED = ['Your sign-in has expired. Please sign in again.', '登入已逾時，請重新點擊登入'];
 
   let token = '';
   let email = '';
@@ -25,8 +26,9 @@
   let catalogs = new Map();                              // 資料夾路徑 → { id, names: 檔名 → 檔案 ID, … }
 
   class DriveError extends Error {
-    constructor(message, code) {
-      super(message);
+    constructor(pair, code) {                            // pair：['English', '中文']，由 app.js 顯示
+      super(pair[1]);
+      this.pair = pair;
       this.code = code;
     }
   }
@@ -36,20 +38,25 @@
   // ---------- 登入 ----------
   function login() {
     return new Promise((ok, fail) => {
-      if (!CONFIG.GOOGLE_CLIENT_ID) return fail(new DriveError('還沒設定 GOOGLE_CLIENT_ID。請照 README.md 的步驟申請，填進 config.js。', 'setup'));
-      if (!window.google || !google.accounts || !google.accounts.oauth2) return fail(new DriveError('Google 登入元件沒有載入，請檢查網路，再重新整理頁面。', 'gis'));
+      if (!CONFIG.GOOGLE_CLIENT_ID) return fail(new DriveError(['GOOGLE_CLIENT_ID is not set. Follow README.md and put it in config.js.', '還沒設定 GOOGLE_CLIENT_ID。請照 README.md 的步驟申請，填進 config.js。'], 'setup'));
+      if (!window.google || !google.accounts || !google.accounts.oauth2) return fail(new DriveError(['Google sign-in did not load. Please check the network and reload the page.', 'Google 登入元件沒有載入，請檢查網路，再重新整理頁面。'], 'gis'));
       const client = google.accounts.oauth2.initTokenClient({
         client_id: CONFIG.GOOGLE_CLIENT_ID,
         scope: SCOPE,
         include_granted_scopes: false,                   // 不要順便帶入其他權限
         prompt: 'select_account',                        // 每次都讓醫師選帳號，不會誤用診所電腦上別人的帳號
         callback: r => {
-          if (r.error || !r.access_token) return fail(new DriveError('Google 沒有完成登入：' + (r.error_description || r.error || ''), 'login'));
-          if (!google.accounts.oauth2.hasGrantedAllScopes(r, SCOPE)) return fail(new DriveError('沒有同意讀取雲端硬碟，所以不能打開資料庫。請再登入一次，並勾選同意。', 'scope'));
+          if (r.error || !r.access_token) {
+            const why = r.error_description || r.error || '';
+            return fail(new DriveError(['Google sign-in was not completed: ' + why, 'Google 沒有完成登入：' + why], 'login'));
+          }
+          if (!google.accounts.oauth2.hasGrantedAllScopes(r, SCOPE)) return fail(new DriveError(['Drive access was not allowed, so the database cannot be opened. Please sign in again and tick the box to allow it.', '沒有同意讀取雲端硬碟，所以不能打開資料庫。請再登入一次，並勾選同意。'], 'scope'));
           token = r.access_token;
           ok();
         },
-        error_callback: e => fail(new DriveError(e.type === 'popup_failed_to_open' ? '登入視窗被瀏覽器擋住了，請允許這個網站開啟彈出式視窗。' : '登入視窗已關閉，還沒有登入。', 'popup')),
+        error_callback: e => fail(new DriveError(e.type === 'popup_failed_to_open'
+          ? ['The browser blocked the sign-in window. Please allow pop-ups for this site.', '登入視窗被瀏覽器擋住了，請允許這個網站開啟彈出式視窗。']
+          : ['The sign-in window was closed. You are not signed in.', '登入視窗已關閉，還沒有登入。'], 'popup')),
       });
       client.requestAccessToken();
     });
@@ -69,7 +76,7 @@
     try {
       for (let turn = 0; ; turn++) {
         if (stop.signal.aborted) throw new DOMException('已取消', 'AbortError');
-        if (!token) throw new DriveError('登入已逾時，請重新點擊登入', 'expired');
+        if (!token) throw new DriveError(EXPIRED, 'expired');
         const sent = token;
         let r;
         try {
@@ -77,7 +84,7 @@
           r = await fetch(url, { headers: { Authorization: 'Bearer ' + sent }, cache: 'no-store', signal: stop.signal });
         } catch (e) {
           if (e.name === 'AbortError') throw e;
-          if (turn >= 2) throw new DriveError('網路連線有問題，請再試一次', 'network');
+          if (turn >= 2) throw new DriveError(['Network problem. Please try again.', '網路連線有問題，請再試一次'], 'network');
           await wait(600 * 2 ** turn);
           continue;
         }
@@ -85,7 +92,7 @@
         if (r.status === 401) {
           if (sent !== token) continue;                  // 等的時候已經重新登入
           expired();
-          throw new DriveError('登入已逾時，請重新點擊登入', 'expired');
+          throw new DriveError(EXPIRED, 'expired');
         }
         const text = await r.text().catch(() => '');
         const busy = r.status === 429 || r.status >= 500 || (r.status === 403 && /rateLimitExceeded/i.test(text));
@@ -93,9 +100,9 @@
           await wait(500 * 2 ** turn + Math.random() * 300);
           continue;
         }
-        if (r.status === 404) throw new DriveError('雲端找不到這個檔案', 'missing');
-        if (r.status === 403 && /accessNotConfigured|SERVICE_DISABLED/.test(text)) throw new DriveError('Google Cloud 專案還沒有啟用 Google Drive API（步驟在 README.md）', 'setup');
-        throw new DriveError(`Google Drive 沒有回應（代碼 ${r.status}），請稍後再試`, 'http');
+        if (r.status === 404) throw new DriveError(['This file was not found in Drive.', '雲端找不到這個檔案'], 'missing');
+        if (r.status === 403 && /accessNotConfigured|SERVICE_DISABLED/.test(text)) throw new DriveError(['The Google Drive API is not enabled in the Google Cloud project (see README.md).', 'Google Cloud 專案還沒有啟用 Google Drive API（步驟在 README.md）'], 'setup');
+        throw new DriveError([`Google Drive did not respond (code ${r.status}). Please try again later.`, `Google Drive 沒有回應（代碼 ${r.status}），請稍後再試`], 'http');
       }
     } catch (e) {
       signals.forEach(s => s.removeEventListener('abort', abort));
@@ -213,7 +220,7 @@
     }
   }
   async function blob(path, { signal, progress } = {}) {
-    const missing = () => new DriveError('雲端找不到這個檔案，可能還在同步。請稍後再試，或在工作站重新推送一次。', 'missing');
+    const missing = () => new DriveError(['This file was not found in Drive. It may still be syncing. Try again later, or push it again from the workstation.', '雲端找不到這個檔案，可能還在同步。請稍後再試，或在工作站重新推送一次。'], 'missing');
     const id = await idOf(path);                         // 先查 ID 再排隊，才能很多張一起查
     if (!id) throw missing();
     await slot();
@@ -295,8 +302,11 @@
       fillAll();
       return data;
     }
-    throw new DriveError(roots.length ? `「${name}」資料夾裡還沒有病人清單。請先在工作站按「☁ 推送至線上資料庫」，並等 Google Drive 同步完成。`
-      : `這個 Google 帳號的雲端硬碟裡沒有「${name}」資料夾。請確認登入的是 B 帳號。`, 'nodb');
+    throw new DriveError(roots.length
+      ? [`The "${name}" folder has no patient list yet. Push to the online database from the workstation first, then wait for Google Drive to sync.`,
+        `「${name}」資料夾裡還沒有病人清單。請先在工作站按「☁ 推送至線上資料庫」，並等 Google Drive 同步完成。`]
+      : [`This Google account has no "${name}" folder in its Drive. Please check that you signed in with the account that stores the database.`,
+        `這個 Google 帳號的雲端硬碟裡沒有「${name}」資料夾。請確認登入的是 B 帳號。`], 'nodb');
   }
   async function json(path, signal) {
     return JSON.parse(await (await blob(path, { signal })).text());
