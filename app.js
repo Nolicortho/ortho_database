@@ -3,7 +3,7 @@
    介面文字都寫成一對 ['English', '中文']，用 I18N.set 或下面的 tag() 放上畫面，切換語言時由 i18n.js 換字，不用重畫。 */
 (function () {
   // 格式 v年.月.日；同一天再更新就在後面加 .1、.2。更新時，index.html 裡的 ?v= 也要一起改，瀏覽器才不會用舊檔。
-  window.DB_VERSION = 'v2026.12.31.3';
+  window.DB_VERSION = 'v2026.12.31.4';
   const $ = id => document.getElementById(id);
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const CN = {

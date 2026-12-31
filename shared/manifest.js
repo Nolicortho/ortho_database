@@ -14,7 +14,7 @@ window.SHARED_MODULES = [
   },
   {
     "file": "model_show_v4.js",
-    "v": "e6c66a81ad"
+    "v": "067a8c1720"
   },
   {
     "file": "model_view_v1.js",

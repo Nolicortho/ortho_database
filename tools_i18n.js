@@ -88,6 +88,12 @@
     '大臼齒': 'Molar',
     '半透明門牙：示範牙齒要移到哪裡': 'See-through incisor: shows where the tooth will move',
     '半透明犬齒：示範牙齒要移到哪裡': 'See-through canine: shows where the tooth will move',
+    '乳門齒': 'Primary incisor',
+    '乳犬齒': 'Primary canine',
+    '乳臼齒': 'Primary molar',
+    '半透明乳門齒：乳牙比恆牙小、短、圓': 'See-through primary incisor: smaller, shorter and rounder than the permanent tooth',
+    '半透明乳犬齒：乳牙比恆牙小、短、圓': 'See-through primary canine: smaller, shorter and rounder than the permanent tooth',
+    '半透明乳臼齒：牙頸收縮、牙根張開，中間留位置給恆牙': 'See-through primary molar: narrow neck and spread roots, leaving room for the permanent tooth',
     '半透明小臼齒：示範牙齒要移到哪裡': 'See-through premolar: shows where the tooth will move',
     '半透明大臼齒：示範牙齒要移到哪裡': 'See-through molar: shows where the tooth will move',
   };
