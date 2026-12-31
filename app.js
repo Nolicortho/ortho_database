@@ -1,9 +1,9 @@
-/* 線上患者資料庫：搜尋（不自動列出病人）、六種檢視、燈箱、畫筆。全部只讀。
+/* 線上患者資料庫：清單、搜尋、六種檢視、燈箱、畫筆。全部只讀。
    病人資料只放在下面的變數和畫面上，不寫進 localStorage，也不放在網址（瀏覽器紀錄會留下姓名）。
    介面文字都寫成一對 ['English', '中文']，用 I18N.set 或下面的 tag() 放上畫面，切換語言時由 i18n.js 換字，不用重畫。 */
 (function () {
   // 格式 v年.月.日；同一天再更新就在後面加 .1、.2。更新時，index.html 裡的 ?v= 也要一起改，瀏覽器才不會用舊檔。
-  window.DB_VERSION = 'v2026.12.31.1';
+  window.DB_VERSION = 'v2026.12.31.2';
   const $ = id => document.getElementById(id);
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const CN = {
@@ -58,6 +58,8 @@
 
   let DB = null;                                         // index_latest.json
   let P = null;                                          // 正在看的病人
+  const filter = new Set();                              // 點了哪些標籤
+  let dups = new Map();                                  // 病歷號重複的病人：代號 → 同編號的其他人
   let mode = 'all';
   let seq = 0;                                           // 每次換病人、登出加 1；舊的讀完了也不會畫上來
   let stop = new AbortController();                      // 換病人時，沒下載完的取消
@@ -79,6 +81,7 @@
       const data = await Drive.connect();
       if (!Array.isArray(data.patients)) throw fault(['The patient list is not in the right format. Please push it again from the workstation.', '病人清單的格式不對，請在工作站重新推送一次。']);
       DB = data;
+      dups = findDuplicates(DB.patients);
       say('');
       return true;
     } catch (e) {
@@ -108,16 +111,16 @@
     });
     docs = [];
     DB = null;
+    dups = new Map();
     who = '';
     P = null;
     ui = {};
     photos = [];
     mode = 'all';
-    setDrawer(false);                                    // 搜尋的字和結果也清掉
+    setDrawer(false);                                    // 打的字、標籤、名單也清掉
     $('main').replaceChildren();
     ['when', 'email', 'lbc', 'againMsg'].forEach(id => { I18N.set($(id), ''); });                  // 連 data-en／data-zh 一起清掉
     if ($('again').open) $('again').close();
-    $('app').classList.remove('has-patient');
     $('app').hidden = true;
     $('login').hidden = false;
     I18N.set($('loginMsg'), message);
@@ -160,23 +163,84 @@
     $('email').textContent = who;
   }
 
-  // ---------- 搜尋病人 ----------
-  /* 診間螢幕病人也看得到，所以規則和矯正報告的雲端搜尋一樣：
-     ・不自動列出任何病人，也不顯示人數。打字時不查，按 Enter 或按鈕才查。
-     ・至少 2 個字；超過 10 位就一位都不顯示。
-     ・選了病人、收起來、登出，都要把打的字和結果清掉（resetFind）。
-     還沒選病人時，搜尋框在畫面中間；選了以後變成左邊的抽屜，平常收起來。 */
-  const MIN = 2;
-  const MAX = 10;
-  const plain = s => String(s || '').normalize('NFKC').toLowerCase();
-  const tell = (pair, bad) => {
-    I18N.set($('findMsg'), pair);
-    $('findMsg').classList.toggle('err', !!bad);
+  // ---------- 病人清單（左邊滑出來的抽屜）----------
+  /* 內容和工作站的「患者資料庫」（ortho_suite 的 timeline.html）左邊那一欄一樣：邊打字邊找、標籤篩選、人數、名單。
+     工作站改了搜尋方式，這裡也要跟著改。
+     選了病人、收起來、登出、登入過期，都會把打的字、標籤、名單清掉（resetFind）。 */
+
+  const LIST_MAX = 600;                                  // 最多列幾位，和工作站一樣
+
+  function drawTags() {
+    const used = DB.tags_used || {};
+    const all = [...new Set([...(DB.tags_preset || []), ...Object.keys(used)])];
+    $('tagf').innerHTML = all.map(t => {
+      const count = used[t] ? ` <small>${used[t]}</small>` : '';
+      return `<button type="button" class="chip ${filter.has(t) ? 'on' : ''}" aria-pressed="${filter.has(t)}" data-t="${esc(t)}">${tag('span', '', tagName(t))}${count}</button>`;
+    }).join('');
+  }
+  // 工作站比對「姓名 病歷號 資料夾名稱」；線上沒有資料夾名稱，用病歷號、姓名、[診所] 排成一樣的
+  function matches(p, text) {
+    const serial = p.serial || '';
+    const target = `${p.name} ${serial} ${serial} ${p.name} [${p.clinic || ''}]`;
+    return !text || target.toLowerCase().includes(text);
+  }
+  function drawList() {
+    const text = $('q').value.trim().toLowerCase();
+    const rows = DB.patients.filter(p => matches(p, text) && [...filter].every(t => p.tags.includes(t)));
+    const count = `${rows.length} / ${DB.patients.length}`;
+    const chosen = i => [...filter].map(t => word(tagName(t), i));
+    I18N.set($('pcount'), filter.size
+      ? [`${count} patients (tags: ${chosen(0).join(' + ')})`, `${count} 位（標籤：${chosen(1).join('＋')}）`]
+      : [`${count} patients`, `${count} 位`]);
+    $('plist').innerHTML = rows.slice(0, LIST_MAX).map(row).join('') || tag('div', 'class="empty"', ['No matching patients', '沒有符合的病人']);
+  }
+  function row(p) {
+    const about = `${p.serial || ''}${p.clinic ? ' [' + p.clinic + ']' : ''}${p.has_pdf ? ' 📄' : ''}${p.has_stl ? ' 🦷' : ''}`;
+    const tags = p.tags.map(t => tag('span', 'class="chip"', tagName(t))).join('');
+    return `<button type="button" class="pi ${P && P.hash === p.hash ? 'on' : ''}" data-h="${esc(p.hash)}">${tag('b', '', p.name)} ${tag('span', 'class="sub"', about)}${dupBadge(p)}
+      ${tags ? `<div class="tg">${tags}</div>` : ''}</button>`;
+  }
+  // 病歷號重複的提醒，規則和工作站一樣：同編號，而且同診所或其中一位沒寫診所
+  function findDuplicates(patients) {
+    const clinic = p => (p.clinic || '').trim().toUpperCase(), bySerial = new Map(), found = new Map();
+    patients.forEach(p => { if (p.serial) bySerial.set(p.serial, [...(bySerial.get(p.serial) || []), p]); });
+    bySerial.forEach(same => same.forEach(p => {
+      const others = same.filter(x => x !== p && (!clinic(x) || !clinic(p) || clinic(x) === clinic(p)));
+      if (others.length) found.set(p.hash, others);
+    }));
+    return found;
+  }
+  function dupBadge(p) {
+    const others = dups.get(p.hash);
+    if (!others) return '';
+    const names = others.map(x => x.name + (x.clinic ? ` [${x.clinic}]` : ''));
+    const tip = [`Chart ID ${p.serial} is used more than once. Photos are kept apart. Also used by: ${names.join(', ')}. Please fix the folder name on the workstation.`,
+      `病歷號 ${p.serial} 有重複，照片已經分開。同編號的還有：${names.join('、')}。請在工作站修改病歷資料夾名稱。`];
+    return ` <span class="dup"${langs(['⚠ Duplicate ID', '⚠ 編號重複'])}${langs(tip, 'title')}>${tr(['⚠ Duplicate ID', '⚠ 編號重複'])}</span>`;
+  }
+  $('q').oninput = () => { if (DB) drawList(); };
+  $('tagf').onclick = e => {
+    const b = e.target.closest('[data-t]');
+    if (!b) return;
+    if (!filter.delete(b.dataset.t)) filter.add(b.dataset.t);
+    drawTags();
+    drawList();
   };
+  $('plist').onclick = e => {
+    const b = e.target.closest('[data-h]');
+    if (!b) return;
+    const { h } = b.dataset;
+    setDrawer(false);
+    openPatient(h);
+  };
+
+  // ---------- 抽屜的開關 ----------
   function resetFind() {
     $('q').value = '';
+    filter.clear();
+    $('tagf').replaceChildren();
     $('plist').replaceChildren();
-    tell('');
+    I18N.set($('pcount'), '');
   }
   const drawerOpen = () => $('app').classList.contains('finding');
   function setDrawer(on) {
@@ -187,6 +251,9 @@
   }
   function openFind() {
     setDrawer(true);
+    drawTags();
+    drawList();
+    $('plist').scrollTop = 0;
     $('q').focus();
   }
   function closeFind() {
@@ -194,67 +261,20 @@
     setDrawer(false);
     $('btnFind').focus();
   }
-  function showHome() {                                  // 沒有選病人：畫面上只有空白的搜尋框
-    setDrawer(false);
+  function showHome() {                                  // 還沒選病人：抽屜先收著，主畫面放一顆按鈕
     P = null;
-    $('main').replaceChildren();
-    $('app').classList.remove('has-patient');
-    $('q').focus();
-  }
-  function search(text) {                                // 太多就回傳 null
-    const words = plain(text).split(/\s+/).filter(Boolean);
-    const found = DB.patients.filter(p => {
-      const name = plain(p.name), target = `${name} ${name.replace(/\s/g, '')} ${plain(p.serial)}`;
-      return words.every(w => target.includes(w));
-    });
-    return found.length > MAX ? null : found;
-  }
-  function result(p) {
-    const about = `${p.serial || ''}${p.clinic ? ' [' + p.clinic + ']' : ''}`;
-    return `<button type="button" class="pi" data-h="${esc(p.hash)}">${tag('b', '', p.name)}${tag('span', 'class="sub"', about)}</button>`;
-  }
-  $('findForm').onsubmit = e => {
-    e.preventDefault();
-    if (!DB) return;
-    const text = $('q').value.trim();
-    $('plist').replaceChildren();
-    if ([...text.replace(/\s/g, '')].length < MIN) {
-      tell(['Enter at least 2 characters to search.', '請至少輸入 2 個字再搜尋。'], true);
-      return;
-    }
-    const found = search(text);
-    if (!found) {
-      tell(['Too many matches. Please enter a more specific name or chart ID.', '符合筆數過多，請輸入更完整的姓名或病歷號。']);
-      return;
-    }
-    if (!found.length) {
-      tell(['No matching patient found. Please check the name or chart ID.', '找不到符合的病人，請確認姓名或病歷號。']);
-      return;
-    }
-    tell('');
-    $('plist').innerHTML = found.map(result).join('');
-    if (found.length === 1) $('plist').firstElementChild.focus();                        // 只有一位：再按一次 Enter 就打開
-  };
-  $('q').onkeydown = e => {                              // 中文選字時按的 Enter 不算搜尋
-    if (e.key === 'Enter' && (e.isComposing || e.keyCode === 229)) e.preventDefault();
-  };
-  $('plist').onclick = e => {
-    const b = e.target.closest('[data-h]');
-    if (!b) return;
-    const { h } = b.dataset;
     setDrawer(false);
-    openPatient(h);
-  };
+    $('main').innerHTML = `<div class="empty home">${tag('p', '', ['No patient selected yet', '還沒有選病人'])}
+      ${tag('button', 'type="button" class="primary" id="homeFind"', ['Search patients', '搜尋患者'])}</div>`;
+    $('homeFind').onclick = openFind;
+  }
   $('btnFind').onclick = () => (drawerOpen() ? closeFind() : openFind());
   $('findShut').onclick = closeFind;
   $('veil').onclick = closeFind;
-  // 用 capture 比畫筆、模型工具先收到按鍵：搜尋時按 Esc 只會關搜尋
+  // 用 capture 比畫筆、模型工具先收到按鍵：抽屜開著時按 Esc 只會關抽屜
   window.addEventListener('keydown', e => {
     if ($('app').hidden || $('again').open || e.isComposing || e.keyCode === 229) return;
-    if (e.key === 'Escape' && !$('app').classList.contains('has-patient')) {
-      resetFind();
-      $('q').focus();
-    } else if (e.key === 'Escape' && drawerOpen()) {
+    if (e.key === 'Escape' && drawerOpen()) {
       e.preventDefault();
       e.stopImmediatePropagation();
       closeFind();
@@ -263,9 +283,9 @@
       openFind();
     }
   }, true);
-  function canSlash(e) {                                 // 「/」叫出搜尋：正在打字、照片放大、模型放大時不用
+  function canSlash(e) {                                 // 「/」打開抽屜：正在打字、照片放大、模型放大時不用
     if (e.repeat || e.ctrlKey || e.metaKey || e.altKey || /INPUT|SELECT|TEXTAREA/.test(e.target.tagName)) return false;
-    return $('app').classList.contains('has-patient') && !drawerOpen() && $('lb').hidden && !document.querySelector('#btTool.full');
+    return !drawerOpen() && $('lb').hidden && !document.querySelector('#btTool.full');
   }
 
   // ---------- 一位病人 ----------
@@ -276,7 +296,6 @@
     dropPens();
     closeBox();
     if (window.ModelView) ModelView.close();
-    $('app').classList.add('has-patient');
     $('main').innerHTML = tag('div', 'class="empty"', ['Loading…', '讀取中…']);
     $('main').scrollTop = 0;
     let data;
@@ -321,7 +340,7 @@
     const total = P.sessions.reduce((n, s) => n + s.files.length, 0);
     const none = ['Not recorded', '沒有紀錄'];
     const fact = (name, value) => `<div>${tag('span', '', name)} ${tag('b', '', value)}</div>`;
-    $('main').innerHTML = `<div class="card"><h1>${esc(P.name)}<small>${esc(P.serial || '')}${P.clinic ? ' [' + esc(P.clinic) + ']' : ''}</small></h1>
+    $('main').innerHTML = `<div class="card"><h1>${esc(P.name)}<small>${esc(P.serial || '')}${P.clinic ? ' [' + esc(P.clinic) + ']' : ''}${dupBadge(P)}</small></h1>
       <div class="facts">${fact(['Tx start', '治療開始'], P.start || none)}${fact(['Tx end', '治療結束'], P.end || (P.start ? ['In treatment', '治療中'] : none))}
         ${duration() ? fact(['Tx time', '治療時間'], duration()) : ''}${fact(['Photos', '照片'], [String(total), `${total} 張`])}</div>
       ${P.tags.length ? `<div class="tags" style="margin-top:8px">${P.tags.map(t => tag('span', 'class="chip"', tagName(t))).join('')}</div>` : ''}

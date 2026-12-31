@@ -73,30 +73,27 @@ header button { flex: none; }
 .brand { color: var(--on); font-size: 17px; letter-spacing: .1em; white-space: nowrap; }
 html:lang(en) .brand { font: 600 15px/1.6 Georgia, "Times New Roman", serif; letter-spacing: .14em; text-transform: uppercase; }
 .wrap { position: relative; display: flex; flex: 1; min-height: 0; overflow: hidden; }
-/* 搜尋病人。還沒選病人：在畫面中間；選了以後：左邊的抽屜，平常收在畫面外，主畫面用全部的寬度 */
-#find { display: flex; flex-direction: column; min-height: 0; background: var(--panel); }
-.find-head { display: flex; align-items: center; justify-content: space-between; min-height: 34px; margin-bottom: 12px; }
-.find-head h2 { margin: 0; color: var(--on); font-size: 17px; font-weight: 600; letter-spacing: .04em; }
+/* 病人清單：左邊的抽屜，平常收在畫面外，主畫面用全部的寬度 */
+#find { position: absolute; top: 0; bottom: 0; left: 0; z-index: 20; display: flex; flex-direction: column; width: min(340px, 88vw); background: var(--panel); border-right: 1px solid var(--line-gold); box-shadow: var(--lift); transform: translateX(-105%); visibility: hidden; transition: transform .22s ease, visibility .22s; }
+.finding #find { transform: none; visibility: visible; transition: transform .22s ease; }
+.home p { margin: 0 0 14px; }
+#find .top { flex: none; padding: 12px; border-bottom: 1px solid var(--line); }
+.find-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
+.find-head h2 { margin: 0; color: var(--on); font-size: 16px; font-weight: 600; letter-spacing: .04em; }
 #findShut { padding: 0 10px; border-color: transparent; font-size: 20px; }
-#findForm { display: flex; gap: 8px; }
-#q { flex: 1; min-width: 0; padding: 10px 14px; background: var(--slot); border: 1px solid rgba(217, 189, 124, .4); border-radius: 10px; font-size: 16px; }
-#q::placeholder { color: #7d7566; }
-#find p { margin: 10px 0 0; }
-#findMsg { min-height: 1.6em; }
-#plist { min-height: 0; overflow: auto; }
-.pi { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; width: 100%; margin-top: 8px; padding: 12px 14px; background: var(--bg); border-radius: 10px; text-align: left; white-space: normal; overflow-wrap: anywhere; }
-.tags { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 3px; }
+#q { width: 100%; }
+#tagf { display: flex; flex-wrap: wrap; gap: 4px; max-height: 96px; margin: 8px 0; overflow: auto; }
+#plist { flex: 1; min-height: 0; overflow: auto; }
+.pi { display: block; width: 100%; padding: 9px 12px; background: none; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; text-align: left; white-space: normal; }
+.pi:hover { background: rgba(217, 189, 124, .05); }
+.pi.on { padding-left: 9px; background: var(--gold-soft); border-left: 3px solid var(--on); box-shadow: none; color: var(--text); font-weight: 400; }
+.pi:active:not(:disabled) { transform: none; }
+.pi .tg, .tags { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 3px; }
+.dup { padding: 0 6px; background: rgba(240, 195, 109, .12); border: 1px solid rgba(240, 195, 109, .4); border-radius: 8px; color: var(--warn); font-size: 11px; white-space: nowrap; }
 #btnFind { display: inline-flex; align-items: center; gap: 7px; padding: 5px 11px; font-size: 14px; }
 #btnFind svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
 #veil { position: absolute; inset: 0; z-index: 19; background: rgba(8, 7, 6, .72); opacity: 0; visibility: hidden; transition: opacity .22s, visibility .22s; }
 .finding #veil { opacity: 1; visibility: visible; }
-
-#app:not(.has-patient) :is(main, #btnFind, #findShut) { display: none; }
-#app:not(.has-patient) .wrap { align-items: flex-start; justify-content: center; padding: 12vh 20px 20px; background: radial-gradient(ellipse at 50% 24%, rgba(217, 189, 124, .07) 0%, transparent 56%); }
-#app:not(.has-patient) #find { width: min(560px, 100%); max-height: 100%; padding: 26px 28px 22px; border: 1px solid var(--line-gold); border-radius: 16px; box-shadow: var(--lift); }
-
-.has-patient #find { position: absolute; top: 0; bottom: 0; left: 0; z-index: 20; width: min(400px, 88vw); padding: 16px 18px; border-right: 1px solid var(--line-gold); box-shadow: var(--lift); transform: translateX(-105%); visibility: hidden; transition: transform .22s ease, visibility .22s; }
-.has-patient.finding #find { transform: none; visibility: visible; transition: transform .22s ease; }
 .chip { padding: 2px 9px; background: var(--btn); border: 1px solid var(--line); border-radius: 12px; color: var(--dim); font-size: 12px; font-weight: 400; white-space: nowrap; }
 button.chip.on, .tags .chip { background: var(--gold-soft); border-color: rgba(217, 189, 124, .5); box-shadow: none; color: #f0d9a4; }
 main { flex: 1; min-width: 0; padding: 16px 20px; overflow: auto; }
