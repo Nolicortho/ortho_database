@@ -2,13 +2,20 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex,nofollow">
 <!-- 只能連到這個網站自己和 Google。oauth2.googleapis.com/revoke 是登出時讓通行碼失效用的 -->
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://accounts.google.com/gsi/client; style-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/style; img-src 'self' data: blob:; connect-src 'self' data: blob: https://accounts.google.com https://www.googleapis.com https://oauth2.googleapis.com/revoke; frame-src https://accounts.google.com; object-src 'none'; base-uri 'none'; form-action 'none'">
 <title data-en="Patient Database" data-zh="患者資料庫">Patient Database</title>
 <link rel="icon" href="assets/logo.webp">
-<link rel="stylesheet" href="app.css?v=2026.12.31.4">
+<!-- iPhone「加入主畫面」。不可以加 Service Worker：會把病人資料留在手機裡 -->
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" sizes="180x180" href="assets/icon-180.png">
+<meta name="theme-color" content="#151310">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Nolic DB">
+<link rel="stylesheet" href="app.css?v=2026.12.31.5">
 </head>
 <body>
 <!-- 文字有兩份：data-en 是英文、data-zh 是中文，由 i18n.js 切換 -->
@@ -29,6 +36,11 @@
   <header>
     <img class="bar-logo" src="assets/logo.webp" alt="">
     <b class="brand" data-en="Patient Database" data-zh="患者資料庫">Patient Database</b>
+    <b class="brand-s">Nolic DB</b>
+    <nav id="pages" data-en-aria-label="Pages" data-zh-aria-label="分頁">
+      <button type="button" data-page="todo"><span data-en="Pending" data-zh="待辦進度">Pending</span><i class="badge" hidden></i></button>
+      <button type="button" data-page="db" data-en="Database" data-zh="患者資料庫">Database</button>
+    </nav>
     <button id="btnFind" class="quiet" aria-expanded="false" aria-controls="find" data-en-title="Open the patient list (/)" data-zh-title="打開病人清單（/）"><svg width="15" height="15" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 21 21"/></svg><span data-en="Search" data-zh="搜尋患者">Search</span></button>
     <span id="when" class="sub"></span>
     <span class="sp"></span>
@@ -52,7 +64,29 @@
     </aside>
     <div id="veil"></div>
     <main id="main"></main>
+    <section id="todo" data-en-aria-label="Pending diagnosis" data-zh-aria-label="待辦進度" hidden>
+      <div class="todo-in">
+        <div class="todo-head">
+          <h2 data-en="Pending" data-zh="待辦進度">Pending</h2>
+          <span id="todoWhen" class="sub"></span>
+          <button id="todoLoad" type="button" data-en="↻ Refresh" data-zh="↻ 重新整理">↻ Refresh</button>
+        </div>
+        <p id="todoMsg" class="sub" role="status"></p>
+        <div id="todoBody" hidden>
+          <div id="todoSum"></div>
+          <div id="todoPick"></div>
+          <input id="tq" type="search" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" placeholder="Filter by name or clinic…" data-en-placeholder="Filter by name or clinic…" data-zh-placeholder="篩選姓名、診所…">
+        </div>
+        <div id="todoList"></div>
+      </div>
+    </section>
   </div>
+  <!-- 手機最下面的三顆按鈕 -->
+  <nav id="mnav" data-en-aria-label="Pages" data-zh-aria-label="分頁">
+    <button type="button" data-page="todo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6.5l1.5 1.5L8 5M4 12.5 5.5 14 8 11M4 18.5 5.5 20 8 17M11.5 6.5H20M11.5 12.5H20M11.5 18.5H20"/></svg><span data-en="Pending" data-zh="待辦進度">Pending</span><i class="badge" hidden></i></button>
+    <button type="button" id="navFind" aria-expanded="false" aria-controls="find"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 21 21"/></svg><span data-en="Find patient" data-zh="找患者">Find patient</span></button>
+    <button type="button" data-page="db"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 6.5h6l2 2.5h9v10.5h-17z"/></svg><span data-en="Database" data-zh="資料庫">Database</span></button>
+  </nav>
 </div>
 
 <div id="lb" hidden>
@@ -71,11 +105,11 @@
 </dialog>
 
 <script src="https://accounts.google.com/gsi/client" async></script>
-<script src="i18n.js?v=2026.12.31.4"></script>
-<script src="tools_i18n.js?v=2026.12.31.4"></script>
-<script src="config.js?v=2026.12.31.4"></script>
-<script src="shared/manifest.js?v=2026.12.31.4"></script>
-<script src="drive_api.js?v=2026.12.31.4"></script>
-<script src="app.js?v=2026.12.31.4"></script>
+<script src="i18n.js?v=2026.12.31.5"></script>
+<script src="tools_i18n.js?v=2026.12.31.5"></script>
+<script src="config.js?v=2026.12.31.5"></script>
+<script src="shared/manifest.js?v=2026.12.31.5"></script>
+<script src="drive_api.js?v=2026.12.31.5"></script>
+<script src="app.js?v=2026.12.31.5"></script>
 </body>
 </html>

@@ -7,6 +7,7 @@
    Drive.login()          跳出 Google 登入（一定要在按鈕的 click 裡直接呼叫，不然瀏覽器會擋視窗）
    Drive.connect()        找到 Nolic_DB，回傳 index_latest.json
    Drive.json(路徑)       讀一個 JSON
+   Drive.progress()       待診斷病人的進度 dx_progress.json；還沒有這個檔案就是 null
    Drive.url(種類, 路徑)  thumb／big／stl → Blob URL
    Drive.blob(路徑)       PDF、.nolic
    Drive.logout()         登出、清掉記憶體
@@ -22,6 +23,7 @@
 
   let token = '';
   let email = '';
+  let rootId = '';                                       // Nolic_DB 資料夾的 ID
   let life = new AbortController();                      // 登出、重新連線時，還沒下載完的全部取消
   let catalogs = new Map();                              // 資料夾路徑 → { id, names: 檔名 → 檔案 ID, … }
 
@@ -55,7 +57,7 @@
           ok();
         },
         error_callback: e => fail(new DriveError(e.type === 'popup_failed_to_open'
-          ? ['The browser blocked the sign-in window. Please allow pop-ups for this site.', '登入視窗被瀏覽器擋住了，請允許這個網站開啟彈出式視窗。']
+          ? ['The browser blocked the sign-in window. Please allow pop-ups for this site. On iPhone: if the Home Screen icon cannot open the sign-in window, turn off Block Pop-ups in Settings → Safari, or open this page in Safari and sign in there.', '登入視窗被瀏覽器擋住了，請允許這個網站開啟彈出式視窗。若使用 iPhone 主畫面圖示無法跳出登入視窗，請到 iPhone「設定 → Safari」關閉「阻擋彈出式視窗」，或先在 Safari 開啟登入。']
           : ['The sign-in window was closed. You are not signed in.', '登入視窗已關閉，還沒有登入。'], 'popup')),
       });
       client.requestAccessToken();
@@ -281,6 +283,7 @@
   function forget() {
     life.abort();
     life = new AbortController();
+    rootId = '';
     catalogs = new Map();
     Object.values(caches).forEach(c => c.clear());
   }
@@ -297,6 +300,7 @@
       const inside = (await list(`${quote(root.id)} in parents and trashed = false`, { orderBy: 'modifiedTime desc' })).files;
       const index = inside.find(f => f.name === 'index_latest.json');
       if (!index) continue;
+      rootId = root.id;
       inside.filter(f => f.mimeType === FOLDER).forEach(f => { if (!catalogs.has(f.name)) addCatalog(f.name, f.id); });
       const data = await getJson(`${API}files/${encodeURIComponent(index.id)}?alt=media`);
       fillAll();
@@ -307,6 +311,13 @@
         `「${name}」資料夾裡還沒有病人清單。請先在工作站按「☁ 推送至線上資料庫」，並等 Google Drive 同步完成。`]
       : [`This Google account has no "${name}" folder in its Drive. Please check that you signed in with the account that stores the database.`,
         `這個 Google 帳號的雲端硬碟裡沒有「${name}」資料夾。請確認登入的是 B 帳號。`], 'nodb');
+  }
+  // 每次都重新查檔案 ID：工作站剛同步完，按「重新整理」就要拿到最新的
+  async function progress(signal) {
+    if (!rootId) return null;
+    const { files } = await list(`name = 'dx_progress.json' and ${quote(rootId)} in parents and trashed = false`, { orderBy: 'modifiedTime desc', pageSize: 5 });
+    if (!files.length) return null;
+    return getJson(`${API}files/${encodeURIComponent(files[0].id)}?alt=media`, signal);
   }
   async function json(path, signal) {
     return JSON.parse(await (await blob(path, { signal })).text());
@@ -320,7 +331,7 @@
   }
 
   const Drive = {
-    login, connect, json, blob, logout,
+    login, connect, json, progress, blob, logout,
     url: (kind, path, options) => caches[kind].get(path, options),
     forget: () => { token = ''; forget(); },
     onExpired: null,

@@ -14,7 +14,7 @@ else:
     from common import ROOT, git, own_repo
 
 LOG = os.path.join(ROOT, "backup.log")
-ALLOWED = re.compile(r"^(\.gitignore|\.nojekyll|README\.md|[\w-]+\.(html|js|css|bat)|shared/[\w.-]+\.js|tools/\w+\.py|assets/logo\.webp)$")
+ALLOWED = re.compile(r"^(\.gitignore|\.nojekyll|README\.md|[\w-]+\.(html|js|css|bat)|shared/[\w.-]+\.js|tools/\w+\.py|manifest\.webmanifest|assets/(logo\.webp|icon-180\.png|icon-512\.png))$")
 MAX_BYTES = 1_500_000
 PUSH_WAIT = 150                                    # 秒；ortho_suite 最多等 180 秒，這裡要先停才寫得出原因
 AUTHOR = {"user.name": "Nolicortho", "user.email": "Nolicortho@users.noreply.github.com"}

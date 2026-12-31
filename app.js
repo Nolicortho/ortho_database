@@ -1,9 +1,9 @@
-/* 線上患者資料庫：清單、搜尋、六種檢視、燈箱、畫筆。全部只讀。
+/* 線上患者資料庫：待辦進度、清單、搜尋、六種檢視、燈箱、畫筆。全部只讀。
    病人資料只放在下面的變數和畫面上，不寫進 localStorage，也不放在網址（瀏覽器紀錄會留下姓名）。
    介面文字都寫成一對 ['English', '中文']，用 I18N.set 或下面的 tag() 放上畫面，切換語言時由 i18n.js 換字，不用重畫。 */
 (function () {
   // 格式 v年.月.日；同一天再更新就在後面加 .1、.2。更新時，index.html 裡的 ?v= 也要一起改，瀏覽器才不會用舊檔。
-  window.DB_VERSION = 'v2026.12.31.4';
+  window.DB_VERSION = 'v2026.12.31.5';
   const $ = id => document.getElementById(id);
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const CN = {
@@ -97,6 +97,7 @@
     $('app').hidden = false;
     showStamp();
     showHome();
+    firstPage();
   };
   function wipe(message) {                               // 清掉畫面和記憶體裡的病人資料
     seq += 1;
@@ -118,6 +119,8 @@
     photos = [];
     mode = 'all';
     setDrawer(false);                                    // 打的字、標籤、名單也清掉
+    clearTodo();
+    setPage('db');
     $('main').replaceChildren();
     ['when', 'email', 'lbc', 'againMsg'].forEach(id => { I18N.set($(id), ''); });                  // 連 data-en／data-zh 一起清掉
     if ($('again').open) $('again').close();
@@ -144,6 +147,7 @@
   Drive.onExpired = () => {
     if ($('app').hidden || $('again').open) return;
     setDrawer(false);
+    clearTodo();
     $('again').showModal();
   };
   $('again').addEventListener('cancel', e => e.preventDefault());
@@ -154,6 +158,7 @@
     const now = P && DB.patients.find(x => x.hash === P.hash);
     if (now) openPatient(now.hash, true);
     else showHome();
+    loadTodo();
   };
 
   function showStamp() {                                 // 上面那一列：資料更新時間、登入的帳號
@@ -230,7 +235,9 @@
     const b = e.target.closest('[data-h]');
     if (!b) return;
     const { h } = b.dataset;
+    moved = true;
     setDrawer(false);
+    setPage('db');
     openPatient(h);
   };
 
@@ -246,10 +253,14 @@
   function setDrawer(on) {
     resetFind();
     $('app').classList.toggle('finding', on);
-    $('btnFind').setAttribute('aria-expanded', on);
-    $('main').inert = on;                                // 抽屜開著時，後面的病人畫面不能操作
+    [$('btnFind'), $('navFind')].forEach(b => {
+      b.classList.toggle('on', on && b.id === 'navFind');
+      b.setAttribute('aria-expanded', on);
+    });
+    setInert();
   }
   function openFind() {
+    moved = true;
     setDrawer(true);
     drawTags();
     drawList();
@@ -259,7 +270,7 @@
   function closeFind() {
     if (!drawerOpen()) return;
     setDrawer(false);
-    $('btnFind').focus();
+    (PHONE.matches ? $('navFind') : $('btnFind')).focus();
   }
   function showHome() {                                  // 還沒選病人：抽屜先收著，主畫面放一顆按鈕
     P = null;
@@ -269,6 +280,7 @@
     $('homeFind').onclick = openFind;
   }
   $('btnFind').onclick = () => (drawerOpen() ? closeFind() : openFind());
+  $('navFind').onclick = $('btnFind').onclick;
   $('findShut').onclick = closeFind;
   $('veil').onclick = closeFind;
   // 用 capture 比畫筆、模型工具先收到按鍵：抽屜開著時按 Esc 只會關抽屜
@@ -287,6 +299,172 @@
     if (e.repeat || e.ctrlKey || e.metaKey || e.altKey || /INPUT|SELECT|TEXTAREA/.test(e.target.tagName)) return false;
     return !drawerOpen() && $('lb').hidden && !document.querySelector('#btTool.full');
   }
+
+  // ---------- 分頁：待辦進度、患者資料庫 ----------
+  /* 待辦進度蓋在患者資料庫上面（不是換掉），所以切來切去，病人、照片、3D 模型都還在原來的地方。 */
+  const PHONE = window.matchMedia('(max-width: 760px)');
+  let page = 'db';
+  let moved = false;                                     // 登入後自己換過畫面，就不要再自動跳頁
+  function setPage(name) {
+    page = name;
+    $('todo').hidden = name !== 'todo';
+    document.querySelectorAll('[data-page]').forEach(b => {
+      b.classList.toggle('on', b.dataset.page === name);
+      b.setAttribute('aria-current', b.dataset.page === name ? 'page' : 'false');
+    });
+    setInert();
+  }
+  function setInert() {                                  // 被蓋住的畫面不能操作
+    $('main').inert = drawerOpen() || page === 'todo';
+    $('todo').inert = drawerOpen();
+  }
+  document.querySelectorAll('[data-page]').forEach(b => {
+    b.onclick = () => {
+      moved = true;
+      if (drawerOpen()) setDrawer(false);
+      setPage(b.dataset.page);
+    };
+  });
+
+  // ---------- 待辦進度：每位待診斷病人還缺哪幾項 ----------
+  /* 資料是工作站同步過來的 dx_progress.json，和工作站首頁的 5 個通知點點同一份計算。這裡只顯示，不重新判斷。
+     只放在記憶體；登出、登入過期、離開網頁都要清掉（clearTodo）。 */
+  const MARKS = [['ceph', 'Ceph'], ['bolton', 'Bolton'], ['dx', 'Dx'], ['tx', 'Tx'], ['handout', 'Handout']];
+  const URGENT_DAYS = 7;                                 // 幾天內要聽報告算急件，和工作站首頁一樣
+  let PROGRESS = null;
+  let pick = 'all';                                      // 選了哪一顆篩選
+  let todoTurn = 0;
+
+  function clearTodo() {
+    todoTurn += 1;
+    PROGRESS = null;
+    pick = 'all';
+    $('tq').value = '';
+    ['todoSum', 'todoPick', 'todoList'].forEach(id => { $(id).replaceChildren(); });
+    ['todoWhen', 'todoMsg'].forEach(id => { I18N.set($(id), ''); });
+    document.querySelectorAll('.badge').forEach(b => {
+      b.textContent = '';
+      b.hidden = true;
+    });
+    $('todoBody').hidden = true;
+    $('todoLoad').disabled = false;
+  }
+  // 讀不到回傳 false；還沒有檔案、讀好了都是 true
+  async function loadTodo() {
+    const mine = ++todoTurn;
+    $('todoLoad').disabled = true;
+    I18N.set($('todoMsg'), ['Loading…', '讀取中…']);
+    try {
+      const data = await Drive.progress();
+      if (mine !== todoTurn) return false;
+      if (data && !Array.isArray(data.items)) throw fault(['The progress file is not in the right format. Please open the workstation once to sync it again.', '待辦進度的格式不對，請打開工作站，讓它重新同步一次。']);
+      PROGRESS = data;
+      I18N.set($('todoMsg'), '');
+      drawTodo();
+      return true;
+    } catch (e) {
+      if (mine === todoTurn) I18N.set($('todoMsg'), gone(e) ? '' : problem(e));
+      return false;
+    } finally {
+      if (mine === todoTurn) $('todoLoad').disabled = false;
+    }
+  }
+  // 手機登入後先看待辦進度；沒有待辦就回到患者資料庫
+  async function firstPage() {
+    moved = false;
+    setPage(PHONE.matches ? 'todo' : 'db');
+    const ok = await loadTodo();
+    if (ok && !moved && page === 'todo' && !(PROGRESS && PROGRESS.items.length)) setPage('db');
+  }
+  $('todoLoad').onclick = loadTodo;
+
+  const lacks = (x, m) => !(x.milestones && x.milestones[m] === true);
+  const lacking = x => MARKS.filter(([m]) => lacks(x, m));
+  // 離聽報告還有幾天。用今天重新算，檔案放了幾天也不會錯；沒有日期是 null
+  function daysLeft(x) {
+    const day = /^(\d{4})-(\d{2})-(\d{2})$/.exec(x.due || '');
+    if (!day) return null;
+    const now = new Date();
+    return Math.round((new Date(+day[1], day[2] - 1, +day[3]) - new Date(now.getFullYear(), now.getMonth(), now.getDate())) / 864e5);
+  }
+  const isUrgent = x => daysLeft(x) !== null && daysLeft(x) < URGENT_DAYS;
+
+  function drawTodo() {
+    const items = PROGRESS ? PROGRESS.items : [], counts = (PROGRESS && PROGRESS.counts) || {};
+    document.querySelectorAll('.badge').forEach(b => {
+      b.textContent = String(items.length);
+      b.hidden = !items.length;
+    });
+    const t = new Date(PROGRESS ? PROGRESS.generated_at : NaN), pad = n => String(n).padStart(2, '0');
+    const at = isNaN(t) ? '' : `${t.getFullYear() === new Date().getFullYear() ? '' : t.getFullYear() + '/'}${t.getMonth() + 1}/${t.getDate()} ${pad(t.getHours())}:${pad(t.getMinutes())}`;
+    I18N.set($('todoWhen'), at ? [`Updated ${at}`, `更新於 ${at}`] : '');
+    $('todoBody').hidden = !items.length;
+    if (!items.length) {
+      $('todoList').innerHTML = PROGRESS
+        ? `<div class="card empty">${tag('b', 'class="fine"', ['No pending diagnosis ✓', '目前沒有待辦診斷項目 ✓'])}</div>`
+        : `<div class="card empty">${tag('b', '', ['No progress data yet', '還沒有待辦進度'])}${tag('p', '',
+          ['Open ortho_suite on the workstation and keep Google Drive running. It will appear here automatically.', '在工作站打開 ortho_suite，並讓 Google Drive 保持同步，這裡就會自動出現。'])}</div>`;
+      return;
+    }
+    const open = items.reduce((n, x) => n + lacking(x).length, 0);
+    const box = (number, name) => `<div class="kpi"><b>${esc(number)}</b>${tag('span', '', name)}</div>`;
+    $('todoSum').innerHTML = box(counts.dx ?? items.length, ['To diagnose', '待診斷']) + box(open, ['Steps left', '總待補項目'])
+      + (counts.file > 0 ? box(counts.file, ['To archive', '待歸檔']) : '');
+    drawPicks();
+    drawCards();
+  }
+  function drawPicks() {
+    const { items } = PROGRESS, urgent = items.filter(isUrgent).length;
+    const all = [['all', ['All', '全部'], items.length], ...MARKS.map(([m, name]) => [m, [`Needs ${name}`, `缺 ${name}`], items.filter(x => lacks(x, m)).length])];
+    if (urgent) all.unshift(['urgent', ['Urgent', '急件'], urgent]);
+    else if (pick === 'urgent') pick = 'all';
+    $('todoPick').innerHTML = all.map(([id, name, n]) =>
+      `<button type="button" class="chip ${pick === id ? 'on' : ''}" aria-pressed="${pick === id}" data-pick-todo="${id}">${tag('span', '', two(i => `${name[i]} (${n})`))}</button>`).join('');
+  }
+  function drawCards() {
+    const text = $('tq').value.trim().toLowerCase();
+    const rows = PROGRESS.items.filter(x => (pick === 'all' || (pick === 'urgent' ? isUrgent(x) : lacks(x, pick)))
+      && (!text || `${x.name} [${x.clinic || ''}]`.toLowerCase().includes(text)));
+    $('todoList').innerHTML = rows.map(card).join('') || tag('div', 'class="empty"', ['No matching patients', '沒有符合的病人']);
+  }
+  function dueTag(x) {                                   // 和工作站首頁的卡片一樣
+    const left = daysLeft(x);
+    if (left === null) return '';
+    const day = x.due.slice(5).split('-').map(Number).join('/');
+    if (left < 0) return tag('span', 'class="due late"', [`⚠ Report ${-left} d overdue (${day})`, `⚠ 聽報告已過 ${-left} 天（${day}）`]);
+    if (left < URGENT_DAYS) return tag('span', 'class="due soon"', [`⚠ Report ${left ? `in ${left} d` : 'today'} (${day})`, `⚠ ${left ? `剩 ${left} 天` : '今天'}聽報告（${day}）`]);
+    return tag('span', 'class="due"', [`Report ${day} (${left} d)`, `聽報告 ${day}・剩 ${left} 天`]);
+  }
+  function card(x) {
+    const age = /^(\d+)y (\d+)m$/.exec(x.age || ''), M = x.milestones || {}, left = lacking(x).length;
+    const about = join(x.date || '', age ? [`${age[1]}y ${age[2]}m`, `${age[1]} 歲 ${age[2]} 個月`] : '');
+    const half = M.handout_pdf === true && M.handout_nolic !== true ? ['no .nolic', '缺 .nolic'] : M.handout_nolic === true && M.handout_pdf !== true ? ['no PDF', '缺 PDF'] : '';
+    const marks = MARKS.map(([m, name]) => {
+      const need = lacks(x, m), more = m === 'handout' && need && half ? tag('small', '', half) : '';
+      return `<span class="mark ${need ? 'need' : 'done'}" role="listitem"${langs(need ? [`${name}: not done`, `${name}：未完成`] : [`${name}: done`, `${name}：完成`], 'title')}>${need ? '' : '✓ '}${name}${more}</span>`;
+    }).join('');
+    const online = DB.patients.some(p => p.hash === x.hash);
+    return `<article class="tcard ${isUrgent(x) ? 'hot' : ''}"><div class="thead"><div><b class="tname">${esc(x.name)}</b>${x.clinic ? ` <span class="chip">${esc(x.clinic)}</span>` : ''} ${tag('span', 'class="sub"', about)}</div>
+      ${online ? tag('button', `type="button" class="go" data-go="${esc(x.hash)}"`, ['Records →', '病歷 →']) : ''}</div>
+      ${dueTag(x)}<div class="marks" role="list">${marks}</div>${left ? '' : tag('div', 'class="fine"', ['✓ All 5 steps done', '✓ 5 項皆已完成'])}${x.note ? `<p class="noted">${esc(x.note)}</p>` : ''}</article>`;
+  }
+  $('tq').oninput = () => { if (PROGRESS) drawCards(); };
+  $('todoPick').onclick = e => {
+    const b = e.target.closest('[data-pick-todo]');
+    if (!b || !PROGRESS) return;
+    pick = b.dataset.pickTodo;
+    drawPicks();
+    drawCards();
+    const on = $('todoPick').querySelector('.on');
+    if (on) on.scrollIntoView({ block: 'nearest', inline: 'center' });
+  };
+  $('todoList').onclick = e => {
+    const b = e.target.closest('[data-go]');
+    if (!b) return;
+    moved = true;
+    setPage('db');
+    openPatient(b.dataset.go);
+  };
 
   // ---------- 一位病人 ----------
   async function openPatient(hash, keep) {
@@ -356,9 +534,15 @@
   function setMode(m) {
     mode = m;
     $('modes').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.m === m));
+    showTab($('modes'));
     if (m !== 'model' && window.ModelView) ModelView.close();                            // 離開模型：釋放顯示卡的記憶體
     dropPens();
     ({ all: viewAll, five: viewFive, extra: viewExtra, one: viewOne, cmp: viewCompare, model: viewModel })[m]();
+  }
+
+  function showTab(tabs) {                               // 手機上分頁只有一行，可以左右滑：選到的那一個要看得到
+    const on = tabs.querySelector('.on');
+    if (on) tabs.scrollLeft = on.offsetLeft - (tabs.clientWidth - on.offsetWidth) / 2;
   }
 
   // ---------- 報告 ----------
@@ -511,7 +695,7 @@
   // ---------- 2、3 口內五張、口外：每次回診一列 ----------
   function viewRows(cols) {
     start();
-    const grid = `style="grid-template-columns:minmax(84px,130px) repeat(${cols.length},1fr)"`;
+    const grid = `style="grid-template-columns:minmax(84px,130px) repeat(${cols.length},1fr);--n:${cols.length}"`;
     const rows = P.sessions.filter(s => cols.some(c => byClass(s, c).length)).map(s => `<div class="sess"><div class="grid" ${grid}>
       <div class="day">${tag('b', '', s.date || NO_DATE)}<br>${tag('span', '', stageText(s))}<br>${tag('span', 'class="mo-t"', monthText(s))}</div>
       ${cols.map(c => (byClass(s, c)[0] ? photo(byClass(s, c)[0], s) : '<div class="none">—</div>')).join('')}</div></div>`).join('');
@@ -533,6 +717,7 @@
     const c = have.includes(ui.view) ? ui.view : have.includes('IF') ? 'IF' : have[0];
     show(`<div class="tabs">${have.map(x => tag('button', `data-v="${x}" class="${x === c ? 'on' : ''}"`, CN[x])).join('')}</div><div class="one">${P.sessions.map(s => byClass(s, c).map(f =>
       `<figure>${photo(f, s)}<figcaption><b>${esc(s.date || '')}</b>${tag('span', 'class="mo-t"', monthText(s))}${tag('span', 'class="sub"', stageText(s))}</figcaption></figure>`).join('')).join('')}</div>`);
+    showTab($('view').querySelector('.tabs'));
     $('view').onclick = e => {
       const b = e.target.closest('[data-v]');
       if (!b) return;
@@ -833,8 +1018,22 @@
     $('lb').classList.add('penning');
     $('lbPen').classList.add('on');
   };
+  // 手機：左右滑換照片。畫筆開著、兩指放大時不換
+  let swipe = null;
+  $('lbBox').addEventListener('touchstart', e => {
+    const zoomed = window.visualViewport && window.visualViewport.scale > 1.05;
+    swipe = boxPen || zoomed || e.touches.length !== 1 ? null : { x: e.touches[0].clientX, y: e.touches[0].clientY };
+  }, { passive: true });
+  $('lbBox').addEventListener('touchend', e => {
+    const from = swipe, to = e.changedTouches[0];
+    swipe = null;
+    if (!from || boxPen || photos.length < 2) return;
+    const dx = to.clientX - from.x, dy = to.clientY - from.y;
+    if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy)) step(dx < 0 ? 1 : -1);
+  });
+  $('lbBox').addEventListener('touchcancel', () => { swipe = null; });
   document.addEventListener('keydown', e => {
-    if ($('again').open || drawerOpen()) return;
+    if ($('again').open || drawerOpen() || page === 'todo') return;
     const boxOpen = !$('lb').hidden, pens = boxOpen ? boxPen : mode === 'cmp' && ui.pen && $('cmpBox') ? $('cmpBox').board : null;
     if (pens && (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') {
       e.preventDefault();

@@ -22,7 +22,8 @@ PORT = 8010
 class Handler(SimpleHTTPRequestHandler):
     # Windows 的登錄檔有時會把 .js 當成純文字，所以在這裡寫死
     extensions_map = {"": "application/octet-stream", ".html": "text/html; charset=utf-8",
-                      ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".webp": "image/webp"}
+                      ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".webp": "image/webp",
+                      ".png": "image/png", ".webmanifest": "application/manifest+json; charset=utf-8"}
 
     def do_GET(self):
         name = self.path.split("?")[0].lstrip("/")
