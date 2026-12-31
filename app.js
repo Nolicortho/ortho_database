@@ -3,7 +3,7 @@
    介面文字都寫成一對 ['English', '中文']，用 I18N.set 或下面的 tag() 放上畫面，切換語言時由 i18n.js 換字，不用重畫。 */
 (function () {
   // 格式 v年.月.日；同一天再更新就在後面加 .1、.2。更新時，index.html 裡的 ?v= 也要一起改，瀏覽器才不會用舊檔。
-  window.DB_VERSION = 'v2026.12.31.2';
+  window.DB_VERSION = 'v2026.12.31.3';
   const $ = id => document.getElementById(id);
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const CN = {
@@ -562,9 +562,9 @@
       return f ? photo(f, s).replace('</div>', `${tag('span', 'class="cap"', join(s.date || NO_DATE, monthText(s)))}</div>`)
         : tag('div', 'class="none"', [`No ${CN[c][0]} photo at this visit`, `這次沒有 ${CN[c][1]}`]);
     };
-    show(`<div class="card"><div class="row">${tag('span', '', ['Before', '前'])}<select id="ca">${options(ui.a)}</select>${tag('span', '', ['After', '後'])}<select id="cb">${options(ui.b)}</select>${tag('button', 'id="cPen"', ['✏ Draw', '✏ 畫筆'])}</div>
+    show(`<div class="card"><div class="row">${tag('span', '', ['Before', '前'])}<select id="ca">${options(ui.a)}</select>${tag('span', '', ['After', '後'])}<select id="cb">${options(ui.b)}</select>${tag('button', `id="cPen"${langs(['Lines are not saved and are cleared when the photo changes.', '畫的線不會存檔，換照片就清掉。'], 'title')}`, ['✏ Draw', '✏ 畫筆'])}</div>
       <div class="tabs" style="margin-top:10px">${have.map(c => tag('button', `data-cv="${c}" class="${ui.angles.includes(c) ? 'on' : ''}"`, CN[c])).join('')}</div>
-      ${tag('span', 'class="sub"', ['You can choose several views. Lines are not saved and are cleared when the photo changes.', '角度可以多選。畫的線不會存檔，換照片就清掉。'])}</div>
+      ${tag('span', 'class="sub"', ['You can choose several views (for example, all five intraoral views).', '角度可以多選（例如口內五張全選）'])}</div>
       <div id="cmpBox">${ui.angles.map(c => `${tag('h3', 'class="cmp-h"', CN[c])}<div class="cmp">${side(c, S[ui.a])}${side(c, S[ui.b])}</div>`).join('') || nothing()}<div id="penDock"></div></div>`);
     $('view').querySelectorAll('.ph[data-i]').forEach(el => load(el.querySelector('img'), 'big', photos[+el.dataset.i].f.big));
     $('ca').onchange = e => { ui.a = +e.target.value; viewCompare(); };
@@ -576,8 +576,9 @@
     $('view').onclick = e => {
       const b = e.target.closest('[data-cv]');
       if (!b) return;
-      const c = b.dataset.cv, left = ui.angles.filter(x => x !== c);
-      ui.angles = left.length < ui.angles.length ? (left.length ? left : [c]) : ORDER.filter(x => x === c || ui.angles.includes(x));
+      const c = b.dataset.cv;                            // 新選的排在最後面，和工作站一樣
+      ui.angles = ui.angles.includes(c) ? ui.angles.filter(x => x !== c) : [...ui.angles, c];
+      if (!ui.angles.length) ui.angles = [c];
       viewCompare();
     };
     if (ui.pen) penCompare();
@@ -789,7 +790,7 @@
   async function showBox() {
     const mine = ++boxTurn, x = photos[at], n = photos.length, near = i => photos[(i + n) % n];
     if (boxPen) boxPen.clear();                          // 換照片：線條清掉，畫筆留著可以繼續畫
-    const text = join(x.s.date || NO_DATE, stageText(x.s), monthText(x.s), CN[x.f.cls] || NO_CLASS, [`${at + 1}/${n}`, `（${at + 1}/${n}）`]);
+    const text = join(x.s.date || NO_DATE, stageText(x.s), monthText(x.s), CN[x.f.cls] || NO_CLASS, x.f.name, [`${at + 1}/${n}, ←→ to switch`, `（${at + 1}/${n}，←→ 換張）`]);
     I18N.set($('lbc'), text);
     $('lbi').removeAttribute('src');
     try {
