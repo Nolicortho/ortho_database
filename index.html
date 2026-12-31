@@ -8,7 +8,7 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://accounts.google.com/gsi/client; style-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/style; img-src 'self' data: blob:; connect-src 'self' data: blob: https://accounts.google.com https://www.googleapis.com https://oauth2.googleapis.com/revoke; frame-src https://accounts.google.com; object-src 'none'; base-uri 'none'; form-action 'none'">
 <title data-en="Patient Database" data-zh="患者資料庫">Patient Database</title>
 <link rel="icon" href="assets/logo.webp">
-<link rel="stylesheet" href="app.css?v=2026.12.31">
+<link rel="stylesheet" href="app.css?v=2026.12.31.1">
 </head>
 <body>
 <!-- 文字有兩份：data-en 是英文、data-zh 是中文，由 i18n.js 切換 -->
@@ -29,7 +29,7 @@
   <header>
     <img class="bar-logo" src="assets/logo.webp" alt="">
     <b class="brand" data-en="Patient Database" data-zh="患者資料庫">Patient Database</b>
-    <button id="btnList" class="quiet" data-en="‹ Patients" data-zh="‹ 病人清單">‹ Patients</button>
+    <button id="btnFind" class="quiet" aria-expanded="false" aria-controls="find" data-en-title="Search another patient (/)" data-zh-title="搜尋另一位患者（/）"><svg width="15" height="15" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 21 21"/></svg><span data-en="Search" data-zh="搜尋患者">Search</span></button>
     <span id="when" class="sub"></span>
     <span class="sp"></span>
     <span id="email" class="sub"></span>
@@ -37,14 +37,21 @@
     <button id="btnLogout" class="danger" data-en="Sign out &amp; clear" data-zh="登出並清除畫面">Sign out &amp; clear</button>
   </header>
   <div class="wrap">
-    <aside>
-      <div class="top">
-        <input type="search" id="q" placeholder="Search name, ID, clinic…" data-en-placeholder="Search name, ID, clinic…" data-zh-placeholder="搜尋姓名、病歷號、診所…" autocomplete="off">
-        <div id="tagf"></div>
-        <span class="sub" id="pcount"></span>
+    <!-- 搜尋病人。不可以有自動完成、不可以自動列出病人或人數 -->
+    <aside id="find" data-en-aria-label="Search patient" data-zh-aria-label="搜尋患者">
+      <div class="find-head">
+        <h2 data-en="Search patient" data-zh="搜尋患者">Search patient</h2>
+        <button id="findShut" type="button" class="quiet" data-en-title="Close (Esc)" data-zh-title="關閉（Esc）" data-en-aria-label="Close" data-zh-aria-label="關閉">×</button>
       </div>
+      <form id="findForm" autocomplete="off">
+        <input id="q" type="text" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" placeholder="Patient name or chart ID" data-en-placeholder="Patient name or chart ID" data-zh-placeholder="病人姓名或病歷號" data-en-aria-label="Patient name or chart ID" data-zh-aria-label="病人姓名或病歷號">
+        <button type="submit" class="primary" data-en="Search" data-zh="搜尋">Search</button>
+      </form>
+      <p class="sub" data-en="Enter at least 2 characters, then press Enter." data-zh="至少輸入 2 個字，再按 Enter。">Enter at least 2 characters, then press Enter.</p>
+      <p id="findMsg" role="status"></p>
       <div id="plist"></div>
     </aside>
+    <div id="veil"></div>
     <main id="main"></main>
   </div>
 </div>
@@ -65,11 +72,11 @@
 </dialog>
 
 <script src="https://accounts.google.com/gsi/client" async></script>
-<script src="i18n.js?v=2026.12.31"></script>
-<script src="tools_i18n.js?v=2026.12.31"></script>
-<script src="config.js?v=2026.12.31"></script>
-<script src="shared/manifest.js?v=2026.12.31"></script>
-<script src="drive_api.js?v=2026.12.31"></script>
-<script src="app.js?v=2026.12.31"></script>
+<script src="i18n.js?v=2026.12.31.1"></script>
+<script src="tools_i18n.js?v=2026.12.31.1"></script>
+<script src="config.js?v=2026.12.31.1"></script>
+<script src="shared/manifest.js?v=2026.12.31.1"></script>
+<script src="drive_api.js?v=2026.12.31.1"></script>
+<script src="app.js?v=2026.12.31.1"></script>
 </body>
 </html>
