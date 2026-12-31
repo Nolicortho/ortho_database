@@ -15,7 +15,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Nolic DB">
-<link rel="stylesheet" href="app.css?v=2026.12.31.5">
+<link rel="stylesheet" href="app.css?v=2026.12.31.6">
 </head>
 <body>
 <!-- 文字有兩份：data-en 是英文、data-zh 是中文，由 i18n.js 切換 -->
@@ -75,7 +75,7 @@
         <div id="todoBody" hidden>
           <div id="todoSum"></div>
           <div id="todoPick"></div>
-          <input id="tq" type="search" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" placeholder="Filter by name or clinic…" data-en-placeholder="Filter by name or clinic…" data-zh-placeholder="篩選姓名、診所…">
+          <input id="tq" type="search" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" placeholder="Filter by name, code or clinic…" data-en-placeholder="Filter by name, code or clinic…" data-zh-placeholder="篩選姓名、代號、診所…">
         </div>
         <div id="todoList"></div>
       </div>
@@ -94,7 +94,7 @@
   <div class="cap" id="lbc"></div>
   <button class="nv" id="lbp" aria-label="Previous" data-en-aria-label="Previous" data-zh-aria-label="上一張">‹</button>
   <button class="nv" id="lbn" aria-label="Next" data-en-aria-label="Next" data-zh-aria-label="下一張">›</button>
-  <div class="lb-top"><button id="lbPen" data-en="✏ Draw" data-zh="✏ 畫筆">✏ Draw</button><button id="lbx" data-en="Close (Esc)" data-zh="關閉（Esc）">Close (Esc)</button></div>
+  <div class="lb-top"><button id="lbPen" data-en="✏ Draw" data-zh="✏ 畫筆">✏ Draw</button><button id="lbx"><span data-en="Close" data-zh="關閉">Close</span><span class="keys" data-en=" (Esc)" data-zh="（Esc）"> (Esc)</span></button></div>
 </div>
 
 <dialog id="again">
@@ -105,11 +105,11 @@
 </dialog>
 
 <script src="https://accounts.google.com/gsi/client" async></script>
-<script src="i18n.js?v=2026.12.31.5"></script>
-<script src="tools_i18n.js?v=2026.12.31.5"></script>
-<script src="config.js?v=2026.12.31.5"></script>
-<script src="shared/manifest.js?v=2026.12.31.5"></script>
-<script src="drive_api.js?v=2026.12.31.5"></script>
-<script src="app.js?v=2026.12.31.5"></script>
+<script src="i18n.js?v=2026.12.31.6"></script>
+<script src="tools_i18n.js?v=2026.12.31.6"></script>
+<script src="config.js?v=2026.12.31.6"></script>
+<script src="shared/manifest.js?v=2026.12.31.6"></script>
+<script src="drive_api.js?v=2026.12.31.6"></script>
+<script src="app.js?v=2026.12.31.6"></script>
 </body>
 </html>

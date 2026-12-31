@@ -3,7 +3,7 @@
    介面文字都寫成一對 ['English', '中文']，用 I18N.set 或下面的 tag() 放上畫面，切換語言時由 i18n.js 換字，不用重畫。 */
 (function () {
   // 格式 v年.月.日；同一天再更新就在後面加 .1、.2。更新時，index.html 裡的 ?v= 也要一起改，瀏覽器才不會用舊檔。
-  window.DB_VERSION = 'v2026.12.31.5';
+  window.DB_VERSION = 'v2026.12.31.6';
   const $ = id => document.getElementById(id);
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const CN = {
@@ -302,7 +302,7 @@
 
   // ---------- 分頁：待辦進度、患者資料庫 ----------
   /* 待辦進度蓋在患者資料庫上面（不是換掉），所以切來切去，病人、照片、3D 模型都還在原來的地方。 */
-  const PHONE = window.matchMedia('(max-width: 760px)');
+  const PHONE = window.matchMedia('(max-width: 760px), (max-height: 500px) and (pointer: coarse)');      // 直的、橫的手機；和 app.css 的手機版面一樣
   let page = 'db';
   let moved = false;                                     // 登入後自己換過畫面，就不要再自動跳頁
   function setPage(name) {
@@ -330,7 +330,8 @@
   /* 資料是工作站同步過來的 dx_progress.json，和工作站首頁的 5 個通知點點同一份計算。這裡只顯示，不重新判斷。
      只放在記憶體；登出、登入過期、離開網頁都要清掉（clearTodo）。 */
   const MARKS = [['ceph', 'Ceph'], ['bolton', 'Bolton'], ['dx', 'Dx'], ['tx', 'Tx'], ['handout', 'Handout']];
-  const URGENT_DAYS = 7;                                 // 幾天內要聽報告算急件，和工作站首頁一樣
+  const WEEK = 7;                                        // 幾天內要聽報告：琥珀色
+  const HOT = 3;                                         // 幾天內要聽報告：紅色
   let PROGRESS = null;
   let pick = 'all';                                      // 選了哪一顆篩選
   let todoTurn = 0;
@@ -387,7 +388,9 @@
     const now = new Date();
     return Math.round((new Date(+day[1], day[2] - 1, +day[3]) - new Date(now.getFullYear(), now.getMonth(), now.getDate())) / 864e5);
   }
-  const isUrgent = x => daysLeft(x) !== null && daysLeft(x) < URGENT_DAYS;
+  const within = (x, days) => daysLeft(x) !== null && daysLeft(x) <= days;                  // 包含已經過期的
+  const PICKS = { all: () => true, week: x => within(x, WEEK), none: x => daysLeft(x) === null };
+  const isPicked = (x, id) => (PICKS[id] ? PICKS[id](x) : lacks(x, id));
 
   function drawTodo() {
     const items = PROGRESS ? PROGRESS.items : [], counts = (PROGRESS && PROGRESS.counts) || {};
@@ -407,44 +410,45 @@
       return;
     }
     const open = items.reduce((n, x) => n + lacking(x).length, 0);
-    const box = (number, name) => `<div class="kpi"><b>${esc(number)}</b>${tag('span', '', name)}</div>`;
-    $('todoSum').innerHTML = box(counts.dx ?? items.length, ['To diagnose', '待診斷']) + box(open, ['Steps left', '總待補項目'])
+    const box = (number, name, look = '') => `<div class="kpi ${look}"><b>${esc(number)}</b>${tag('span', '', name)}</div>`;
+    const soon = items.filter(PICKS.week).length, look = items.some(x => within(x, HOT)) ? 'late' : soon ? 'soon' : '';
+    $('todoSum').innerHTML = box(counts.dx ?? items.length, ['To diagnose', '待診斷']) + box(soon, ['Consult within 7 d', '7 天內聽報告'], look) + box(open, ['Steps left', '總待補項目'])
       + (counts.file > 0 ? box(counts.file, ['To archive', '待歸檔']) : '');
     drawPicks();
     drawCards();
   }
   function drawPicks() {
-    const { items } = PROGRESS, urgent = items.filter(isUrgent).length;
-    const all = [['all', ['All', '全部'], items.length], ...MARKS.map(([m, name]) => [m, [`Needs ${name}`, `缺 ${name}`], items.filter(x => lacks(x, m)).length])];
-    if (urgent) all.unshift(['urgent', ['Urgent', '急件'], urgent]);
-    else if (pick === 'urgent') pick = 'all';
+    const count = id => PROGRESS.items.filter(x => isPicked(x, id)).length;
+    if (!count(pick)) pick = 'all';                      // 重新整理後那一類已經沒有人了
+    const all = [['week', ['Within 7 d', '7天內聽報告']], ['all', ['All', '全部']], ...MARKS.map(([m, name]) => [m, [`Needs ${name}`, `缺 ${name}`]]), ['none', ['No date', '未排日期']]]
+      .map(([id, name]) => [id, name, count(id)]).filter(([id, , n]) => n || !['week', 'none'].includes(id));
     $('todoPick').innerHTML = all.map(([id, name, n]) =>
       `<button type="button" class="chip ${pick === id ? 'on' : ''}" aria-pressed="${pick === id}" data-pick-todo="${id}">${tag('span', '', two(i => `${name[i]} (${n})`))}</button>`).join('');
   }
   function drawCards() {
     const text = $('tq').value.trim().toLowerCase();
-    const rows = PROGRESS.items.filter(x => (pick === 'all' || (pick === 'urgent' ? isUrgent(x) : lacks(x, pick)))
-      && (!text || `${x.name} [${x.clinic || ''}]`.toLowerCase().includes(text)));
+    const rows = PROGRESS.items.filter(x => isPicked(x, pick)
+      && (!text || `${x.name} ${x.code || ''} [${x.clinic || ''}]`.toLowerCase().includes(text)));
     $('todoList').innerHTML = rows.map(card).join('') || tag('div', 'class="empty"', ['No matching patients', '沒有符合的病人']);
   }
-  function dueTag(x) {                                   // 和工作站首頁的卡片一樣
+  function dueTag(x) {                                   // 用手機今天的日期算，不用檔案裡的 days_left（隔天就不對了）
     const left = daysLeft(x);
-    if (left === null) return '';
+    if (left === null) return tag('span', 'class="due none"', ['No consult date', '未排聽報告日']);
     const day = x.due.slice(5).split('-').map(Number).join('/');
-    if (left < 0) return tag('span', 'class="due late"', [`⚠ Report ${-left} d overdue (${day})`, `⚠ 聽報告已過 ${-left} 天（${day}）`]);
-    if (left < URGENT_DAYS) return tag('span', 'class="due soon"', [`⚠ Report ${left ? `in ${left} d` : 'today'} (${day})`, `⚠ ${left ? `剩 ${left} 天` : '今天'}聽報告（${day}）`]);
-    return tag('span', 'class="due"', [`Report ${day} (${left} d)`, `聽報告 ${day}・剩 ${left} 天`]);
+    if (left < 0) return tag('span', 'class="due late"', [`⚠ Overdue by ${-left}d (${day})`, `⚠ 聽報告已過 ${-left} 天（${day}）`]);
+    if (left <= HOT) return tag('span', 'class="due hot"', [`⚠ Consult ${left ? `in ${left}d` : 'today'} (${day})`, `⚠ ${left ? `剩 ${left} 天` : '今天'}聽報告（${day}）`]);
+    return tag('span', `class="due ${left <= WEEK ? 'soon' : ''}"`, [`Consult in ${left}d (${day})`, `聽報告 ${day}・剩 ${left} 天`]);
   }
   function card(x) {
     const age = /^(\d+)y (\d+)m$/.exec(x.age || ''), M = x.milestones || {}, left = lacking(x).length;
-    const about = join(x.date || '', age ? [`${age[1]}y ${age[2]}m`, `${age[1]} 歲 ${age[2]} 個月`] : '');
+    const about = join(x.code || '', x.date || '', age ? [`${age[1]}y ${age[2]}m`, `${age[1]} 歲 ${age[2]} 個月`] : '');
     const half = M.handout_pdf === true && M.handout_nolic !== true ? ['no .nolic', '缺 .nolic'] : M.handout_nolic === true && M.handout_pdf !== true ? ['no PDF', '缺 PDF'] : '';
     const marks = MARKS.map(([m, name]) => {
       const need = lacks(x, m), more = m === 'handout' && need && half ? tag('small', '', half) : '';
       return `<span class="mark ${need ? 'need' : 'done'}" role="listitem"${langs(need ? [`${name}: not done`, `${name}：未完成`] : [`${name}: done`, `${name}：完成`], 'title')}>${need ? '' : '✓ '}${name}${more}</span>`;
     }).join('');
     const online = DB.patients.some(p => p.hash === x.hash);
-    return `<article class="tcard ${isUrgent(x) ? 'hot' : ''}"><div class="thead"><div><b class="tname">${esc(x.name)}</b>${x.clinic ? ` <span class="chip">${esc(x.clinic)}</span>` : ''} ${tag('span', 'class="sub"', about)}</div>
+    return `<article class="tcard ${within(x, HOT) ? 'hot' : ''}"><div class="thead"><div><b class="tname">${esc(x.name)}</b>${x.clinic ? ` <span class="chip">${esc(x.clinic)}</span>` : ''} ${tag('span', 'class="sub"', about)}</div>
       ${online ? tag('button', `type="button" class="go" data-go="${esc(x.hash)}"`, ['Records →', '病歷 →']) : ''}</div>
       ${dueTag(x)}<div class="marks" role="list">${marks}</div>${left ? '' : tag('div', 'class="fine"', ['✓ All 5 steps done', '✓ 5 項皆已完成'])}${x.note ? `<p class="noted">${esc(x.note)}</p>` : ''}</article>`;
   }
@@ -698,8 +702,8 @@
     const grid = `style="grid-template-columns:minmax(84px,130px) repeat(${cols.length},1fr);--n:${cols.length}"`;
     const rows = P.sessions.filter(s => cols.some(c => byClass(s, c).length)).map(s => `<div class="sess"><div class="grid" ${grid}>
       <div class="day">${tag('b', '', s.date || NO_DATE)}<br>${tag('span', '', stageText(s))}<br>${tag('span', 'class="mo-t"', monthText(s))}</div>
-      ${cols.map(c => (byClass(s, c)[0] ? photo(byClass(s, c)[0], s) : '<div class="none">—</div>')).join('')}</div></div>`).join('');
-    show(rows ? `<div class="sess"><div class="grid" ${grid}><div></div>${cols.map(c => tag('div', 'class="hd"', CN[c])).join('')}</div></div>${rows}` : nothing());
+      ${cols.map(c => (byClass(s, c)[0] ? photo(byClass(s, c)[0], s, true) : `<div class="none">—${tag('span', 'class="cl"', CN[c])}</div>`)).join('')}</div></div>`).join('');
+    show(rows ? `<div class="sess grid-names"><div class="grid" ${grid}><div></div>${cols.map(c => tag('div', 'class="hd"', CN[c])).join('')}</div></div>${rows}` : nothing());
     $('view').onclick = null;
     watch($('view'));
   }
@@ -975,7 +979,7 @@
   async function showBox() {
     const mine = ++boxTurn, x = photos[at], n = photos.length, near = i => photos[(i + n) % n];
     if (boxPen) boxPen.clear();                          // 換照片：線條清掉，畫筆留著可以繼續畫
-    const text = join(x.s.date || NO_DATE, stageText(x.s), monthText(x.s), CN[x.f.cls] || NO_CLASS, x.f.name, [`${at + 1}/${n}, ←→ to switch`, `（${at + 1}/${n}，←→ 換張）`]);
+    const text = join(x.s.date || NO_DATE, stageText(x.s), monthText(x.s), CN[x.f.cls] || NO_CLASS, x.f.name, PHONE.matches ? `${at + 1}/${n}` : [`${at + 1}/${n}, ←→ to switch`, `（${at + 1}/${n}，←→ 換張）`]);
     I18N.set($('lbc'), text);
     $('lbi').removeAttribute('src');
     try {

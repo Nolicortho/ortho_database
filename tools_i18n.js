@@ -19,6 +19,7 @@
     '放大': 'Enlarge',
     '縮小': 'Shrink',
     '左鍵拖曳＝旋轉　右鍵拖曳＝移動　滾輪＝縮放': 'Left-drag: rotate · Right-drag: move · Wheel: zoom',
+    '單指＝旋轉　兩指＝縮放、移動': 'One finger: rotate · Two fingers: zoom, move',
     '讀取模型中…': 'Loading models…',
     '這個日期沒有可以顯示的模型': 'No model to show for this date',
     '這兩個檔案沒有咬合關係，上下顎的相對位置只是示意': 'These two scans have no bite record. The position between the arches is only illustrative',

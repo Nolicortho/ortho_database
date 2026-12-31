@@ -116,6 +116,10 @@ main { flex: 1; min-width: 0; padding: 16px 20px; overflow: auto; }
 .kpi { padding: 8px 12px; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; }
 .kpi b { display: block; color: var(--on); font-size: 28px; line-height: 1.25; font-variant-numeric: tabular-nums; }
 .kpi span { color: var(--dim); font-size: 13px; }
+.kpi.soon { border-color: rgba(240, 195, 109, .5); }
+.kpi.soon b { color: var(--warn); }
+.kpi.late { border-color: rgba(255, 123, 112, .55); }
+.kpi.late b { color: var(--danger); }
 #todoPick { display: flex; gap: 6px; margin: 12px 0 10px; padding: 2px; overflow-x: auto; -webkit-overflow-scrolling: touch; scrollbar-width: none; }
 #todoPick::-webkit-scrollbar { display: none; }
 #todoPick .chip { flex: none; padding: 5px 13px; border-radius: 999px; font-size: 14px; }
@@ -131,7 +135,9 @@ main { flex: 1; min-width: 0; padding: 16px 20px; overflow: auto; }
 .go { flex: none; padding: 5px 11px; background: transparent; color: var(--on); font-size: 14px; }
 .due { padding: 1px 10px; background: var(--btn); border: 1px solid var(--line); border-radius: 999px; color: var(--dim); font-size: 13px; }
 .due.soon { background: rgba(240, 195, 109, .12); border-color: rgba(240, 195, 109, .45); color: var(--warn); font-weight: 600; }
-.due.late { background: rgba(255, 123, 112, .13); border-color: rgba(255, 154, 143, .5); color: var(--danger); font-weight: 600; }
+.due.hot { background: rgba(255, 123, 112, .13); border-color: rgba(255, 123, 112, .55); color: var(--danger); font-weight: 600; }
+.due.late { background: #5a1d18; border-color: #c4473c; color: #ffc4bc; font-weight: 700; }
+.due.none { border-style: dashed; }
 .marks { display: flex; flex-wrap: wrap; gap: 6px; }
 .mark { display: inline-flex; align-items: center; gap: 6px; padding: 2px 10px; border: 1px solid transparent; border-radius: 999px; font-size: 13px; }
 .mark.need { background: var(--gold-soft); border-color: rgba(217, 189, 124, .4); color: var(--text); font-weight: 600; }
@@ -181,6 +187,8 @@ main { flex: 1; min-width: 0; padding: 16px 20px; overflow: auto; }
 .grid { display: grid; gap: 6px; padding: 8px; }
 .grid .ph, .grid .none { aspect-ratio: 3/2; }
 .grid .none { display: flex; align-items: center; justify-content: center; background: var(--slot); border-radius: 4px; color: #7d7566; font-size: 12px; }
+.grid .none { position: relative; }
+.grid .cl { display: none; }                              /* 電腦版的名稱在最上面一列 */
 .grid .hd { color: var(--on); font-size: 13px; font-weight: 600; text-align: center; }
 .grid .day { padding: 6px; font-size: 13px; font-variant-numeric: tabular-nums; }
 .mo-t { color: var(--warn); font-weight: 700; }
@@ -237,12 +245,15 @@ dialog .row { justify-content: flex-end; }
 @media (max-width: 1000px) {
   #when, .brand { display: none; }
 }
-@media (max-width: 760px) {
-  #email, #pages, #btnFind { display: none; }
+/* 手機：直的，或橫的（高度很矮的觸控螢幕）。條件和 app.js 的 PHONE 一樣 */
+@media (max-width: 760px), (max-height: 500px) and (pointer: coarse) {
+  body { font-size: 16px; }
+  .sub, .hint { font-size: 14px; }
+  #email, #pages, #btnFind, .brand, .keys { display: none; }
   header { gap: 10px; }
   .brand-s { display: block; color: var(--on); font-size: 17px; letter-spacing: .06em; white-space: nowrap; }
-  main, #todo { padding: 12px; }
-  #find { width: min(360px, 92vw); }
+  main, #todo { padding: 12px calc(12px + env(safe-area-inset-right)) 16px calc(12px + env(safe-area-inset-left)); }
+  #find { width: min(360px, 92vw); padding-left: env(safe-area-inset-left); }
   #plist { padding-bottom: env(safe-area-inset-bottom); }
 
   /* 手指按得到：至少 44px 高；輸入框 16px，iPhone 才不會自動放大畫面 */
@@ -253,36 +264,121 @@ dialog .row { justify-content: flex-end; }
   #findShut { min-width: 44px; }
   #tagf { max-height: 148px; gap: 6px; }
   #tagf .chip { padding: 2px 13px; border-radius: 999px; font-size: 14px; }
-  .sh { min-height: 48px; }
+  .chip, .pill, .due, .mark { font-size: 14px; }
+  .cap { font-size: 14px; }
 
-  /* 分頁一行，左右滑 */
+  /* 待辦進度 */
+  #todoMsg:empty { display: none; }
+  #todoSum { grid-template-columns: 1fr 1fr; margin-top: 10px; }
+  .kpi { display: flex; align-items: baseline; gap: 8px; padding: 6px 12px; }
+  .kpi b { font-size: 24px; }
+  .kpi span { font-size: 14px; line-height: 1.35; }
+
+  .thead .sub { display: block; margin-top: 2px; }
+
+  /* 病人資料 */
+  .card { padding: 12px 14px; }
+  .card h1 { line-height: 1.35; overflow-wrap: anywhere; }
+  .card h1 small { display: inline-block; font-size: 15px; }
+  .facts { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 12px; font-size: 15px; }
+  .docs .sub { overflow-wrap: anywhere; }
+
+  /* 六種檢視排成兩行，一次看得到全部；照片角度很多，一行左右滑 */
   .tabs { flex-wrap: nowrap; width: auto; overflow-x: auto; -webkit-overflow-scrolling: touch; scrollbar-width: none; }
   .tabs::-webkit-scrollbar { display: none; }
   .tabs button { flex: none; }
+  #modes { display: grid; grid-template-columns: repeat(3, 1fr); }
+  #modes button { min-width: 0; padding: 4px; white-space: normal; line-height: 1.25; }
+  .sh { min-height: 48px; }
 
-  /* 口內五張、口外：日期放在照片上面，五張才不會太小 */
-  .grid { grid-template-columns: repeat(var(--n), 1fr) !important; gap: 4px; padding: 6px; }
-  .grid > :first-child { grid-column: 1 / -1; }
-  .grid > :first-child:empty { display: none; }
-  .grid .day { padding: 2px 4px; }
+  /* 口內五張、口外：上面三張、下面兩張，名稱寫在照片上（五張排一行太小，看不清楚） */
+  .thumbs .ph { width: calc(50% - 4px); height: auto; aspect-ratio: 3/2; }
+  .ph .cl, .grid .none .cl { font-size: 12px; }
+  .grid-names { display: none; }
+  .grid { grid-template-columns: repeat(6, 1fr) !important; gap: 5px; padding: 6px; }
+  .grid > * { grid-column: span 2; }
+  .grid > :nth-child(n+5) { grid-column: span 3; }
+  .grid > .day { grid-column: 1 / -1; padding: 2px 4px; font-size: 15px; }
   .grid .day br { display: none; }
   .grid .day > * { margin-right: 10px; }
-  .grid .hd { font-size: 11px; line-height: 1.3; }
+  .grid .ph .cl { display: block; }
+  .grid .none .cl { position: absolute; top: 4px; left: 6px; display: block; }
 
-  body #btTool #mvNote { top: auto; right: 10px; bottom: 48px; }      /* 按鈕會折成好幾行，提示放到下面才不會重疊 */
+  /* 前後比較 */
+  .cmp { grid-template-columns: 1fr; }
+  #view > .card > .row > span:not(.sub) { flex: none; }
+  #view > .card select { flex: 1 1 calc(100% - 56px); min-width: 0; }
 
+  /* 3D 模型：上下留一點空白，手指才有地方捲動網頁；按鈕各排一行，左右滑 */
+  body #btTool.mv:not(.full) { height: max(340px, calc(100vh - 215px)); }
+  @supports (height: 100dvh) { body #btTool.mv:not(.full) { height: max(340px, calc(100dvh - 215px)); } }
+  body #btTool .mv-top { left: 8px; right: 8px; top: 8px; flex-flow: column; align-items: stretch; gap: 6px; }
+  body #btTool.full .mv-top { left: calc(8px + env(safe-area-inset-left)); right: calc(8px + env(safe-area-inset-right)); top: calc(8px + env(safe-area-inset-top)); }
+  body #btTool .mv-row { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+  body #btTool .mv-row::-webkit-scrollbar, body #btTool .ms-row::-webkit-scrollbar { display: none; }
+  body #btTool .mv-row button { flex: none; min-height: 40px; padding: 4px 10px; font-size: 14px; }
+  body #btTool #mvTitle { display: none; }
+  body #btTool .mv-row:last-child { position: absolute; top: 46px; right: 0; }             /* 「放大」和上下顎同一行 */
+  body #btTool #mvArches { margin-right: 92px; }
+  body #btTool.full #mvArches { margin-right: 126px; }
+  body #btTool #mvNote { left: 8px; right: 8px; top: 100px; font-size: 13px; line-height: 1.4; text-shadow: 0 0 3px #000, 0 0 6px #000; }
+  body #btTool.full #mvNote { top: calc(100px + env(safe-area-inset-top)); }
+  body #btTool #msBar { bottom: 42px; width: calc(100% - 16px); max-width: none; }
+  body #btTool.full #msBar { bottom: calc(42px + env(safe-area-inset-bottom)); }
+  body #btTool.full .mv-help { bottom: calc(8px + env(safe-area-inset-bottom)); }
+  body #btTool #msBar > * { max-width: 100%; }
+  body #btTool #msBar { gap: 5px; }
+  body #btTool #msBar .ms-row { padding: 5px 8px; }
+  body #btTool #msBar .draw-bar { flex-wrap: nowrap; justify-content: flex-start; padding: 4px 8px; overflow-x: auto; scrollbar-width: none; }   /* 畫筆列一行，左右滑，才不會蓋住模型 */
+  body #btTool #msBar .draw-bar > * { flex: none; }
+  body #btTool #msBar .draw-bar i { margin: 0 3px; }
+  body #btTool:has([data-panel].on) .mv-help { display: none; }
+  body #btTool:not(.full):has([data-panel].on) #msBar { bottom: 6px; }
+  body #btTool #msBar .ms-row button { min-height: 40px; font-size: 14px; }
+  body #btTool #msBar .ms-row[data-for=part] { flex-wrap: nowrap; justify-content: flex-start; overflow-x: auto; scrollbar-width: none; }
+  body #btTool #msBar .ms-group { flex: none; flex-wrap: nowrap; }
+  body #btTool #msBar .ms-part { flex: none; font-size: 12px; touch-action: pan-x; }       /* 左右滑＝找圖示，往上拖＝放到模型上 */
+
+  /* 放大的照片 */
   #lbBox { width: 100vw; height: calc(100% - 190px - env(safe-area-inset-top) - env(safe-area-inset-bottom)); }
-  #lbc { font-size: 12px; }
   #lb .nv { min-width: 44px; padding: 0 10px; font-size: 30px; opacity: .8; }
-  #lbp { left: 6px; }
-  #lbn { right: 6px; }
+  #lbp { left: calc(6px + env(safe-area-inset-left)); }
+  #lbn { right: calc(6px + env(safe-area-inset-right)); }
 
   #mnav { display: flex; flex: none; padding: 0 env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); background: var(--panel); border-top: 1px solid var(--line-gold); }
-  #mnav button { position: relative; display: flex; flex: 1; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-height: 56px; padding: 4px; background: transparent; border: 0; border-radius: 0; box-shadow: none; color: var(--dim); font-size: 12px; font-weight: 400; line-height: 1.3; }
+  #mnav button { position: relative; display: flex; flex: 1; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-height: 56px; padding: 4px; background: transparent; border: 0; border-radius: 0; box-shadow: none; color: var(--dim); font-size: 13px; font-weight: 400; line-height: 1.3; }
   #mnav button.on { color: var(--on); font-weight: 600; }
   #mnav svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
   #mnav .badge { position: absolute; top: 3px; left: calc(50% + 6px); margin: 0; }
-  .thumbs .ph { width: calc(50% - 4px); }
-  .cmp { grid-template-columns: 1fr; }
+}
+/* 手機橫的：高度很少，上下的工具列變矮，照片和模型用剩下的高度 */
+@media (max-height: 500px) and (pointer: coarse) {
+  header { min-height: 46px; padding-top: calc(1px + env(safe-area-inset-top)); padding-bottom: 1px; }
+  #mnav button { flex-direction: row; gap: 8px; min-height: 44px; padding: 0 4px; }
+  #mnav .badge { position: static; margin-left: 2px; }
+  #todoSum { grid-template-columns: repeat(4, 1fr); }
+  .facts { grid-template-columns: repeat(4, auto); justify-content: start; }
+  #modes { grid-template-columns: repeat(6, 1fr); }
+  .thumbs .ph { width: calc(25% - 6px); }
+  .grid { grid-template-columns: repeat(var(--n), 1fr) !important; }
+  .grid > *, .grid > :nth-child(n+5) { grid-column: auto; }
+  .cmp { grid-template-columns: 1fr 1fr; }
+  #view > .card select { flex: 0 1 auto; }
+  .cmp .ph img { max-height: 58vh; }
+  #find .top { padding: 6px 12px; }
+  .find-head { margin-bottom: 2px; }
+  #tagf { flex-wrap: nowrap; }
+  #tagf .chip { flex: none; }
+  body #btTool.mv:not(.full) { height: max(230px, calc(100vh - 130px)); }
+  @supports (height: 100dvh) { body #btTool.mv:not(.full) { height: max(230px, calc(100dvh - 130px)); } }
+  body #btTool .mv-top { flex-flow: row; }
+  body #btTool .mv-row { min-width: 0; }
+  body #btTool .mv-row:last-child { position: static; flex: none; }
+  body #btTool #mvArches, body #btTool.full #mvArches { margin-right: 0; }
+  body #btTool #mvNote, body #btTool.full #mvNote { top: 56px; }
+  body #btTool #msBar { bottom: 6px; }
+  body #btTool .mv-help { display: none; }
+  #lbBox { height: calc(100% - 46px); }
+  #lb { gap: 2px; }
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
